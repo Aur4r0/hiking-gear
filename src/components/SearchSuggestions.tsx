@@ -2,7 +2,19 @@ import { formatPrice, formatWeight } from '../lib/format'
 import type { Gear } from '../data/types'
 import { getCategory } from '../data/categories'
 
-export function SuggestionRow({ gear, onPick }: { gear: Gear; onPick: (id: string) => void }) {
+export function SuggestionRow({
+  gear,
+  owned = false,
+  qty = 1,
+  onPick,
+  onOpen,
+}: {
+  gear: Gear
+  owned?: boolean
+  qty?: number
+  onPick: (id: string) => void
+  onOpen?: (id: string) => void
+}) {
   const category = getCategory(gear.category)
   return (
     <button
@@ -10,7 +22,8 @@ export function SuggestionRow({ gear, onPick }: { gear: Gear; onPick: (id: strin
       onMouseDown={(event) => {
         // 防止输入框先失焦导致下拉提前关闭
         event.preventDefault()
-        onPick(gear.id)
+        if (owned && onOpen) onOpen(gear.id)
+        else onPick(gear.id)
       }}
       className="flex w-full items-center gap-3 border-b border-line/70 px-3.5 py-2.5 text-left last:border-b-0 hover:bg-forest-soft"
     >
@@ -35,9 +48,16 @@ export function SuggestionRow({ gear, onPick }: { gear: Gear; onPick: (id: strin
           {formatPrice(gear.price)}
         </div>
       </div>
-      <span className="shrink-0 rounded bg-forest px-2 py-1 text-[11px] font-medium text-white">
-        加入
-      </span>
+      {owned ? (
+        <span className="inline-flex shrink-0 items-center gap-1 rounded bg-[#e6f4ec] px-2 py-1 text-[11px] font-semibold text-ok">
+          <span aria-hidden>✓</span> 已拥有
+          {qty > 1 ? <span className="font-mono text-ink-2">× {qty}</span> : null}
+        </span>
+      ) : (
+        <span className="shrink-0 rounded bg-forest px-2 py-1 text-[11px] font-medium text-white">
+          加入
+        </span>
+      )}
     </button>
   )
 }

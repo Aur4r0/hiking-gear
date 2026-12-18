@@ -9,7 +9,7 @@ import {
 import { useLocation } from 'react-router-dom'
 import CompareModal from '../components/CompareModal'
 import type { Gear } from '../data/types'
-import { useGearStore } from '../state/GearStore'
+import { SEED_GEAR, useGearStore } from '../state/GearStore'
 
 type CompareValue = {
   ids: string[]
@@ -50,7 +50,8 @@ export function CompareProvider({ children }: { children: ReactNode }) {
   const clear = useCallback(() => setIds([]), [])
 
   const selected = useMemo<Gear[]>(() => {
-    const byId = new Map(gear.map((item) => [item.id, item]))
+    const byId = new Map<string, Gear>(SEED_GEAR.map((item) => [item.id, item]))
+    for (const item of gear) byId.set(item.id, item)
     return ids.map((id) => byId.get(id)).filter((item): item is Gear => item != null)
   }, [gear, ids])
 

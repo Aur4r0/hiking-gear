@@ -711,7 +711,7 @@
     "category": "hardshell",
     "weight_g": 580,
     "price": 2800,
-    "weight_class": "pack",
+    "weight_class": "worn",
     "spec": {
       "material": "75D GORE-TEX 3L",
       "waterproof": "20,000mm+",
@@ -726,7 +726,7 @@
     "category": "hardshell",
     "weight_g": 224,
     "price": 3200,
-    "weight_class": "pack",
+    "weight_class": "worn",
     "spec": {
       "material": "7D×15D FUTURELIGHT 3L",
       "waterproof": "全压胶防水",
@@ -741,7 +741,7 @@
     "category": "hardshell",
     "weight_g": 574,
     "price": 699,
-    "weight_class": "pack",
+    "weight_class": "worn",
     "spec": {
       "material": "3L 防水透气压胶面料",
       "waterproof": "20,000mm",

@@ -1,23 +1,24 @@
 import { formatPrice, formatWeight } from '../lib/format'
 import { keySpec, scenarioTags } from '../lib/presentation'
+import type { WeightRow } from '../lib/weights'
 import { WEIGHT_CLASS_LABELS, getCategory } from '../data/categories'
 import type { Gear } from '../data/types'
-import { useGearStore } from '../state/GearStore'
 import { useCompare } from '../ui/CompareProvider'
 
 type Props = {
   gear: Gear
+  row?: WeightRow
   onOpen: () => void
+  onAdd?: () => void
 }
 
-export default function GearCard({ gear, onOpen }: Props) {
-  const { rows } = useGearStore()
+export default function GearCard({ gear, row, onOpen, onAdd }: Props) {
   const compare = useCompare()
-  const row = rows.find((item) => item.gear.id === gear.id)
   const category = getCategory(gear.category)
   const key = keySpec(gear)
   const tags = scenarioTags(gear)
   const comparing = compare.ids.includes(gear.id)
+  const owned = row != null
 
   return (
     <article className="gear-card">
@@ -89,17 +90,27 @@ export default function GearCard({ gear, onOpen }: Props) {
         <button type="button" className="btn-ghost btn-sm px-1.5 text-[13px]" onClick={onOpen}>
           查看详情
         </button>
-        <span className="flex items-center gap-1.5">
-          {row?.item.status === 'idle' ? (
-            <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-ink-3">闲置</span>
-          ) : null}
-          <span className="inline-flex items-center gap-1 rounded bg-[#e6f4ec] px-2 py-1 text-[11px] font-semibold text-ok">
-            <span aria-hidden>✓</span> 已拥有
-            {row && row.item.qty > 1 ? (
-              <span className="font-mono text-ink-2">×{row.item.qty}</span>
+        {owned ? (
+          <span className="flex items-center gap-1.5">
+            {row.item.status === 'idle' ? (
+              <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] text-ink-3">闲置</span>
+            ) : row.item.status === 'sold' ? (
+              <span className="rounded bg-muted/80 px-1.5 py-0.5 text-[11px] text-ink-3/80 line-through">
+                已出售
+              </span>
             ) : null}
+            <span className="inline-flex items-center gap-1 rounded bg-[#e6f4ec] px-2 py-1 text-[11px] font-semibold text-ok">
+              <span aria-hidden>✓</span> 已拥有
+              {row.item.qty > 1 ? (
+                <span className="font-mono text-ink-2">× {row.item.qty}</span>
+              ) : null}
+            </span>
           </span>
-        </span>
+        ) : (
+          <button type="button" className="btn-primary btn-sm" onClick={onAdd}>
+            加入
+          </button>
+        )}
       </div>
     </article>
   )
