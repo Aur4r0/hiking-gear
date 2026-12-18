@@ -342,7 +342,7 @@
     "category": "down-jacket",
     "weight_g": 205,
     "price": 2100,
-    "weight_class": "worn",
+    "weight_class": "pack",
     "spec": {
       "fill": "900FP 鹅绒",
       "fill_power": 900,
@@ -358,7 +358,7 @@
     "category": "down-jacket",
     "weight_g": 370,
     "price": 2300,
-    "weight_class": "worn",
+    "weight_class": "pack",
     "spec": {
       "fill": "800FP 鹅绒",
       "fill_power": 800,
