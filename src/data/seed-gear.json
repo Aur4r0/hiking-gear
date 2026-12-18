@@ -1,0 +1,517 @@
+[
+  {
+    "id": "osprey-exos-58",
+    "name": "Exos 58",
+    "brand": "Osprey",
+    "category": "backpack",
+    "weight_g": 1134,
+    "price": 2100,
+    "weight_class": "pack",
+    "spec": {
+      "capacity_l": 58,
+      "material": "210D 高韧尼龙",
+      "frame": "ExoForm 悬浮背负"
+    },
+    "summary": "58L 超轻量背负系统背包，适合 3-5 天轻量化徒步"
+  },
+  {
+    "id": "osprey-talon-22",
+    "name": "Talon 22",
+    "brand": "Osprey",
+    "category": "backpack",
+    "weight_g": 830,
+    "price": 1200,
+    "weight_class": "pack",
+    "spec": {
+      "capacity_l": 22,
+      "material": "210D 防撕尼龙",
+      "frame": "AirScape 背板"
+    },
+    "summary": "22L 日包，登顶或单日往返够用"
+  },
+  {
+    "id": "gregory-paragon-48",
+    "name": "Paragon 48",
+    "brand": "Gregory",
+    "category": "backpack",
+    "weight_g": 1440,
+    "price": 1580,
+    "weight_class": "pack",
+    "spec": {
+      "capacity_l": 48,
+      "material": "210D 高韧尼龙",
+      "frame": "FreeFloat 悬浮背负"
+    },
+    "summary": "48L 周末两日包，背负支撑扎实"
+  },
+  {
+    "id": "hyperlite-windrider-55",
+    "name": "Windrider 55",
+    "brand": "Hyperlite Mountain Gear",
+    "category": "backpack",
+    "weight_g": 907,
+    "price": 3600,
+    "weight_class": "pack",
+    "spec": {
+      "capacity_l": 55,
+      "material": "Dyneema 复合面料",
+      "frame": "双侧铝条支撑"
+    },
+    "summary": "Dyneema 防水超轻包，长线轻量化的选择"
+  },
+  {
+    "id": "msr-hubba-hubba-nx-2",
+    "name": "Hubba Hubba NX 2",
+    "brand": "MSR",
+    "category": "tent",
+    "weight_g": 1720,
+    "price": 3800,
+    "weight_class": "pack",
+    "spec": {
+      "capacity_p": 2,
+      "material": "20D 尼龙防撕",
+      "floor": "30D 尼龙防水 3000mm",
+      "seasons": "三季"
+    },
+    "summary": "两人三季双层帐，空间和重量的经典平衡"
+  },
+  {
+    "id": "big-agnes-copper-spur-hv-ul2",
+    "name": "Copper Spur HV UL2",
+    "brand": "Big Agnes",
+    "category": "tent",
+    "weight_g": 1250,
+    "price": 4200,
+    "weight_class": "pack",
+    "spec": {
+      "capacity_p": 2,
+      "material": "20D 硅涂层尼龙",
+      "floor": "20D 尼龙",
+      "seasons": "三季"
+    },
+    "summary": "1.25kg 双人三季帐，轻量长线首选之一"
+  },
+  {
+    "id": "nemo-hornet-1p",
+    "name": "Hornet 1P",
+    "brand": "NEMO",
+    "category": "tent",
+    "weight_g": 780,
+    "price": 3300,
+    "weight_class": "pack",
+    "spec": {
+      "capacity_p": 1,
+      "material": "10D 硅涂层尼龙",
+      "floor": "10D 尼龙",
+      "seasons": "三季"
+    },
+    "summary": "780g 单人超轻帐，一人轻装走线用"
+  },
+  {
+    "id": "enlightened-equipment-enigma-20",
+    "name": "Enigma 20°",
+    "brand": "Enlightened Equipment",
+    "category": "sleeping-bag",
+    "weight_g": 567,
+    "price": 2600,
+    "weight_class": "pack",
+    "spec": {
+      "temp_c": 0,
+      "fill": "850FP 鹅绒",
+      "fill_weight_g": 340,
+      "material": "10D 尼龙"
+    },
+    "summary": "无背片绗缝睡袋，0°C 舒适温标、极轻"
+  },
+  {
+    "id": "sea-to-summit-spark-iii-15",
+    "name": "Spark III 15",
+    "brand": "Sea to Summit",
+    "category": "sleeping-bag",
+    "weight_g": 510,
+    "price": 2200,
+    "weight_class": "pack",
+    "spec": {
+      "temp_c": 5,
+      "fill": "850FP 鹅绒",
+      "fill_weight_g": 300,
+      "material": "10D 尼龙"
+    },
+    "summary": "轻量鹅绒睡袋，夏秋高海拔够用"
+  },
+  {
+    "id": "marmot-lithium-20",
+    "name": "Lithium 20",
+    "brand": "Marmot",
+    "category": "sleeping-bag",
+    "weight_g": 850,
+    "price": 1500,
+    "weight_class": "pack",
+    "spec": {
+      "temp_c": -6,
+      "fill": "800FP 鸭绒",
+      "fill_weight_g": 500,
+      "material": "20D 尼龙"
+    },
+    "summary": "-6°C 三季睡袋，性价比高"
+  },
+  {
+    "id": "thermarest-neoair-uberlite",
+    "name": "NeoAir Uberlite",
+    "brand": "Therm-a-Rest",
+    "category": "sleeping-pad",
+    "weight_g": 250,
+    "price": 1600,
+    "weight_class": "pack",
+    "spec": {
+      "r_value": 2.3,
+      "thickness_cm": 6.4,
+      "material": "尼龙+TPU"
+    },
+    "summary": "250g 充气睡垫，三季轻量首选"
+  },
+  {
+    "id": "nemo-tensor-ultralight",
+    "name": "Tensor Ultralight",
+    "brand": "NEMO",
+    "category": "sleeping-pad",
+    "weight_g": 420,
+    "price": 1900,
+    "weight_class": "pack",
+    "spec": {
+      "r_value": 4.2,
+      "thickness_cm": 7.6,
+      "material": "尼龙"
+    },
+    "summary": "R 值 4.2 的充气垫，四季都能用"
+  },
+  {
+    "id": "sea-to-summit-ether-light-xt",
+    "name": "Ether Light XT",
+    "brand": "Sea to Summit",
+    "category": "sleeping-pad",
+    "weight_g": 490,
+    "price": 1400,
+    "weight_class": "pack",
+    "spec": {
+      "r_value": 3.2,
+      "thickness_cm": 10,
+      "material": "30D 尼龙"
+    },
+    "summary": "10cm 厚充气垫，侧睡友好"
+  },
+  {
+    "id": "salomon-x-ultra-4-gtx",
+    "name": "X Ultra 4 GTX",
+    "brand": "Salomon",
+    "category": "trail-shoes",
+    "weight_g": 760,
+    "price": 1100,
+    "weight_class": "worn",
+    "spec": {
+      "weight_per_shoe_g": 380,
+      "drop_mm": 11,
+      "upper": "GTX 防水网布",
+      "outsole": "Contagrip MA"
+    },
+    "summary": "轻量防水徒步鞋，一日往返和轻装走线"
+  },
+  {
+    "id": "altra-lone-peak-7",
+    "name": "Lone Peak 7",
+    "brand": "Altra",
+    "category": "trail-shoes",
+    "weight_g": 604,
+    "price": 1050,
+    "weight_class": "worn",
+    "spec": {
+      "weight_per_shoe_g": 302,
+      "drop_mm": 0,
+      "upper": "网布",
+      "outsole": "MaxTrac"
+    },
+    "summary": "零落差宽楦越野鞋，长距离脚感舒适"
+  },
+  {
+    "id": "hoka-speedgoat-5",
+    "name": "Speedgoat 5",
+    "brand": "HOKA",
+    "category": "trail-shoes",
+    "weight_g": 590,
+    "price": 1200,
+    "weight_class": "worn",
+    "spec": {
+      "weight_per_shoe_g": 295,
+      "drop_mm": 4,
+      "upper": "工程网布",
+      "outsole": "Vibram Megagrip"
+    },
+    "summary": "缓震厚底越野鞋，碎石路下坡友好"
+  },
+  {
+    "id": "arc-teryx-squamish-hoody",
+    "name": "Squamish Hoody",
+    "brand": "Arc'teryx",
+    "category": "softshell",
+    "weight_g": 165,
+    "price": 1800,
+    "weight_class": "worn",
+    "spec": {
+      "material": "Tyono 30 尼龙",
+      "fit": "常规"
+    },
+    "summary": "190g 超轻风衣，防风层几乎不占重量"
+  },
+  {
+    "id": "patagonia-houdini-air",
+    "name": "Houdini Air",
+    "brand": "Patagonia",
+    "category": "softshell",
+    "weight_g": 115,
+    "price": 1300,
+    "weight_class": "worn",
+    "spec": {
+      "material": "20D 再生尼龙",
+      "fit": "常规"
+    },
+    "summary": "130g 透气风衣，爬升时不闷"
+  },
+  {
+    "id": "mammut-ultimate-vii-so",
+    "name": "Ultimate VII SO",
+    "brand": "Mammut",
+    "category": "softshell",
+    "weight_g": 380,
+    "price": 2000,
+    "weight_class": "worn",
+    "spec": {
+      "material": "GORE-TEX INFINIUM",
+      "fit": "运动"
+    },
+    "summary": "有弹性的软壳夹克，冷风天徒步主力外层"
+  },
+  {
+    "id": "arc-teryx-beta-lt",
+    "name": "Beta LT",
+    "brand": "Arc'teryx",
+    "category": "hardshell",
+    "weight_g": 395,
+    "price": 4800,
+    "weight_class": "worn",
+    "spec": {
+      "material": "GORE-TEX 3L",
+      "waterproof": "28,000mm",
+      "breathability": "RET <6"
+    },
+    "summary": "轻量 3L 硬壳，山里的兜底防水层"
+  },
+  {
+    "id": "montbell-storm-cruiser-jacket",
+    "name": "Storm Cruiser Jacket",
+    "brand": "Montbell",
+    "category": "hardshell",
+    "weight_g": 235,
+    "price": 2200,
+    "weight_class": "worn",
+    "spec": {
+      "material": "GORE-TEX 3L",
+      "waterproof": "20,000mm",
+      "breathability": "RET <13"
+    },
+    "summary": "235g 超轻硬壳，几乎不占包内空间"
+  },
+  {
+    "id": "patagonia-torrentshell-3l",
+    "name": "Torrentshell 3L",
+    "brand": "Patagonia",
+    "category": "hardshell",
+    "weight_g": 400,
+    "price": 1500,
+    "weight_class": "worn",
+    "spec": {
+      "material": "H2No 3L 再生尼龙",
+      "waterproof": "20,000mm",
+      "breathability": "常规"
+    },
+    "summary": "耐用通勤+徒步两用硬壳，价格友好"
+  },
+  {
+    "id": "montbell-ex-light-down-jacket",
+    "name": "EX Light Down Jacket",
+    "brand": "Montbell",
+    "category": "down-jacket",
+    "weight_g": 205,
+    "price": 2100,
+    "weight_class": "worn",
+    "spec": {
+      "fill": "900FP 鹅绒",
+      "fill_power": 900,
+      "fill_weight_g": 90,
+      "material": "7D 巴里斯提克尼龙"
+    },
+    "summary": "205g 羽绒服，营地保温和应急层"
+  },
+  {
+    "id": "patagonia-down-sweater-hoody",
+    "name": "Down Sweater Hoody",
+    "brand": "Patagonia",
+    "category": "down-jacket",
+    "weight_g": 370,
+    "price": 2300,
+    "weight_class": "worn",
+    "spec": {
+      "fill": "800FP 鹅绒",
+      "fill_power": 800,
+      "fill_weight_g": 147,
+      "material": "20D 再生尼龙"
+    },
+    "summary": "经典款羽绒连帽，四季营地都好用"
+  },
+  {
+    "id": "unbound-merino-150-tee",
+    "name": "150 美利奴短袖",
+    "brand": "Unbound Merino",
+    "category": "base-layer",
+    "weight_g": 150,
+    "price": 700,
+    "weight_class": "worn",
+    "spec": {
+      "material": "17.5μ 美利奴羊毛",
+      "weight_gsm": 150
+    },
+    "summary": "150g/m² 美利奴打底短袖，多天不臭"
+  },
+  {
+    "id": "msr-pocketrocket-2",
+    "name": "PocketRocket 2",
+    "brand": "MSR",
+    "category": "stove",
+    "weight_g": 73,
+    "price": 500,
+    "weight_class": "pack",
+    "spec": {
+      "fuel": "异丁烷气罐",
+      "boil_time_min": 3.5
+    },
+    "summary": "73g 一体式气炉，单人或双人煮水足够"
+  },
+  {
+    "id": "soto-windmaster",
+    "name": "WindMaster",
+    "brand": "SOTO",
+    "category": "stove",
+    "weight_g": 87,
+    "price": 620,
+    "weight_class": "pack",
+    "spec": {
+      "fuel": "异丁烷气罐",
+      "boil_time_min": 3
+    },
+    "summary": "抗风气炉，风大的营地不熄火"
+  },
+  {
+    "id": "toaks-titanium-750",
+    "name": "钛杯 750ml",
+    "brand": "TOAKS",
+    "category": "cookware",
+    "weight_g": 103,
+    "price": 260,
+    "weight_class": "pack",
+    "spec": {
+      "capacity_l": 0.75,
+      "material": "钛"
+    },
+    "summary": "750ml 钛杯，烧水煮饭一锅到底"
+  },
+  {
+    "id": "sawyer-squeeze",
+    "name": "Squeeze 滤水器",
+    "brand": "Sawyer",
+    "category": "water",
+    "weight_g": 85,
+    "price": 280,
+    "weight_class": "pack",
+    "spec": {
+      "capacity_l": 1,
+      "filter_um": "0.1μm",
+      "material": "中空纤维"
+    },
+    "summary": "0.1μm 中空纤维滤水器，野外取水必备"
+  },
+  {
+    "id": "katadyn-befree",
+    "name": "BeFree 1L",
+    "brand": "Katadyn",
+    "category": "water",
+    "weight_g": 63,
+    "price": 350,
+    "weight_class": "pack",
+    "spec": {
+      "capacity_l": 1,
+      "filter_um": "0.1μm",
+      "material": "中空纤维软瓶"
+    },
+    "summary": "63g 软瓶滤水器，边走边喝"
+  },
+  {
+    "id": "petzl-actik-core",
+    "name": "ACTIK CORE",
+    "brand": "Petzl",
+    "category": "headlamp",
+    "weight_g": 75,
+    "price": 450,
+    "weight_class": "pack",
+    "spec": {
+      "lumens": 600,
+      "battery": "CORE 锂电池 / 3×AAA",
+      "runtime_h": 7,
+      "waterproof": "IPX4"
+    },
+    "summary": "600 流明可充电头灯，营地照明主力"
+  },
+  {
+    "id": "black-diamond-spot-400",
+    "name": "Spot 400",
+    "brand": "Black Diamond",
+    "category": "headlamp",
+    "weight_g": 86,
+    "price": 380,
+    "weight_class": "pack",
+    "spec": {
+      "lumens": 400,
+      "battery": "3×AAA",
+      "runtime_h": 8,
+      "waterproof": "IPX8"
+    },
+    "summary": "400 流明防水头灯，备用电池好替换"
+  },
+  {
+    "id": "msr-isopro-227",
+    "name": "IsoPro 气罐 227g",
+    "brand": "MSR",
+    "category": "stove",
+    "weight_g": 370,
+    "price": 60,
+    "weight_class": "consumable",
+    "spec": {
+      "fuel": "异丁烷混合气",
+      "boil_time_min": 0
+    },
+    "summary": "227g 异丁烷气罐，净气 227g、罐体约 143g，烧完即弃"
+  },
+  {
+    "id": "sawyer-purification-tablets",
+    "name": "净水药片",
+    "brand": "Sawyer",
+    "category": "water",
+    "weight_g": 30,
+    "price": 45,
+    "weight_class": "consumable",
+    "spec": {
+      "capacity_l": 1,
+      "filter_um": "化学消毒",
+      "material": "二氧化氯"
+    },
+    "summary": "二氧化氯净水药片，30 分钟起效，应急备份用"
+  }
+]
