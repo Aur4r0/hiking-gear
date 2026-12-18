@@ -1,4 +1,5 @@
 import { NavLink, Link } from 'react-router-dom'
+import { TRAILS } from '../data/trails'
 import { useGearStore } from '../state/GearStore'
 import { useUi } from '../ui/UiProvider'
 
@@ -35,6 +36,13 @@ export default function TopBar() {
           >
             装备库
             <span className="nav-badge">{gear.length}</span>
+          </NavLink>
+          <NavLink
+            to="/trails"
+            className={({ isActive }) => `nav-tab flex-1 justify-center md:flex-none ${isActive ? 'nav-tab-active' : ''}`}
+          >
+            走线清单
+            <span className="nav-badge">{TRAILS.length}</span>
           </NavLink>
           <NavLink
             to="/pack"
