@@ -7,35 +7,236 @@
     -webkit-text-size-adjust: 100%;
   }
   body {
-    @apply bg-stone-50 text-stone-900 antialiased;
-    font-feature-settings: 'tnum' 1;
+    @apply bg-canvas font-sans text-ink antialiased;
+    font-size: 15px;
+    line-height: 1.55;
   }
-  /* 重量数字用等宽数字，列对得齐 */
+  ::selection {
+    @apply bg-forest-soft text-forest;
+  }
+  /* 重量 / 价格用等宽数字，列才对得齐 */
   .tnum {
-    font-variant-numeric: tabular-nums;
+    @apply font-mono tabular-nums;
   }
 }
 
 @layer components {
+  /* ---------- 按钮 ---------- */
   .btn {
-    @apply inline-flex items-center justify-center gap-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-moss-600 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-40;
+    @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded border border-transparent px-4 py-2 text-sm font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest/25 focus-visible:ring-offset-1 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-sm {
+    @apply px-3 py-1.5 text-[13px];
   }
   .btn-primary {
-    @apply btn bg-moss-700 text-white hover:bg-moss-800;
+    @apply btn bg-forest text-canvas hover:bg-forest-hover;
   }
-  .btn-ghost {
-    @apply btn text-stone-600 hover:bg-stone-100 hover:text-stone-900;
+  .btn-accent {
+    @apply btn bg-ember text-white hover:bg-ember-hover;
   }
   .btn-outline {
-    @apply btn border border-stone-300 bg-white text-stone-700 hover:border-stone-400 hover:bg-stone-50;
+    @apply btn border-line-strong bg-surface text-ink hover:border-forest hover:text-forest;
   }
+  .btn-ghost {
+    @apply btn text-ink-2 hover:bg-muted hover:text-ink;
+  }
+  .btn-in-pack {
+    @apply btn border-[#c6e6d3] bg-[#e6f4ec] text-ok;
+  }
+  .danger-text {
+    @apply text-danger hover:bg-[#fbeae8] hover:text-danger;
+  }
+
+  /* ---------- 表单 ---------- */
   .field {
-    @apply w-full rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-sm placeholder:text-stone-400 focus:border-moss-600 focus:outline-none focus:ring-1 focus:ring-moss-600;
+    @apply w-full rounded border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-3 focus:border-forest focus:outline-none focus:ring-2 focus:ring-forest/15;
   }
   .label {
-    @apply mb-1 block text-xs font-medium text-stone-500;
+    @apply mb-1 block text-xs font-medium text-ink-3;
   }
   .chip {
-    @apply inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-medium leading-4;
+    @apply inline-flex items-center rounded-[5px] px-1.5 py-0.5 text-[11px] font-medium leading-4;
+  }
+
+  /* ---------- 顶栏 ---------- */
+  .topbar {
+    @apply sticky top-0 z-40 border-b border-line bg-canvas/90 backdrop-blur-[10px];
+  }
+  .brand-mark {
+    @apply grid h-[34px] w-[34px] place-items-center rounded-[9px] bg-forest text-canvas;
+  }
+  .nav-tabs {
+    @apply flex items-center gap-1.5 rounded-[10px] bg-muted p-1;
+  }
+  .nav-tab {
+    @apply inline-flex items-center gap-1.5 rounded-[7px] px-3.5 py-1.5 text-sm font-medium text-ink-2 transition-colors hover:text-ink;
+  }
+  .nav-tab-active {
+    @apply bg-surface text-forest shadow-card hover:text-forest;
+  }
+  .nav-badge {
+    @apply inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-muted px-1.5 text-[11px] font-semibold text-ink-2;
+  }
+  .nav-tab-active .nav-badge {
+    @apply bg-forest-soft text-forest;
+  }
+
+  /* ---------- 通用卡片 ---------- */
+  .card {
+    @apply rounded-md border border-line bg-surface shadow-card;
+  }
+  .section-head {
+    @apply mb-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-1;
+  }
+  .section-title {
+    @apply text-[22px] font-semibold leading-tight text-ink;
+  }
+  .section-sub {
+    @apply text-sm text-ink-2;
+  }
+  .eyebrow {
+    @apply inline-block rounded-full bg-ember-soft px-2.5 py-1 text-xs font-semibold text-ember;
+  }
+  .pill {
+    @apply rounded-full border border-line bg-surface px-3.5 py-1.5 text-[13px] font-medium text-ink-2 transition-colors hover:border-forest hover:text-forest;
+  }
+  .pill-active {
+    @apply border-forest bg-forest text-white hover:text-white;
+  }
+
+  /* ---------- 装备卡片 ---------- */
+  .gear-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr));
+    gap: 16px;
+  }
+  .gear-card {
+    @apply card flex flex-col gap-3 p-[18px] transition-[transform,box-shadow,border-color] duration-150;
+  }
+  .gear-card:hover {
+    @apply -translate-y-0.5 border-line-strong shadow-lift;
+  }
+  .gear-brand {
+    @apply text-xs font-semibold uppercase tracking-[0.03em] text-ink-3;
+  }
+  .gear-name {
+    @apply text-[17px] font-semibold leading-[1.3] text-ink;
+  }
+  .gear-specs {
+    @apply grid grid-cols-3 gap-2 rounded bg-canvas px-3 py-2.5;
+  }
+  .spec-label {
+    @apply block text-[11px] text-ink-3;
+  }
+  .spec-val {
+    @apply font-mono text-sm font-semibold text-ink;
+  }
+  .gear-key-spec {
+    @apply rounded bg-forest-soft px-2.5 py-1 text-xs font-medium text-forest;
+  }
+  .gear-footer {
+    @apply mt-auto flex items-center justify-between gap-2 border-t border-line pt-2.5;
+  }
+  .tag-cat {
+    @apply inline-flex items-center whitespace-nowrap rounded-[5px] bg-muted px-1.5 py-0.5 text-[11px] text-ink-2;
+  }
+  .tag-custom {
+    @apply inline-flex items-center whitespace-nowrap rounded-[5px] bg-ember-soft px-1.5 py-0.5 text-[11px] font-semibold text-ember;
+  }
+  .scenario-tag {
+    @apply rounded-full border border-line bg-surface px-2 py-0.5 text-[11px] text-ink-2;
+  }
+
+  /* ---------- 清单仪表盘 ---------- */
+  .pack-dashboard {
+    @apply grid gap-3.5;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .dash-metric {
+    @apply card flex flex-col gap-1 p-[18px];
+  }
+  .dash-label {
+    @apply text-xs text-ink-3;
+  }
+  .dash-value {
+    @apply font-mono text-[28px] font-semibold leading-[1.15] text-forest tabular-nums;
+  }
+  .dash-sub {
+    @apply text-xs text-ink-2;
+  }
+
+  /* ---------- 重量条 ---------- */
+  .weight-bar {
+    @apply flex h-3 overflow-hidden rounded-full bg-muted;
+  }
+  .weight-seg {
+    @apply h-full transition-[width] duration-300;
+  }
+  .weight-legend {
+    @apply flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-2;
+  }
+  .legend-item {
+    @apply inline-flex items-center gap-1.5;
+  }
+  .legend-dot {
+    @apply h-2 w-2 shrink-0 rounded-full;
+  }
+
+  /* ---------- 清单表格 ---------- */
+  .pack-table-wrap {
+    @apply overflow-x-auto rounded-md border border-line bg-surface shadow-card;
+  }
+  .pack-table {
+    @apply w-full border-collapse text-sm;
+  }
+  .pack-table th {
+    @apply whitespace-nowrap border-b border-line bg-[#faf9f5] px-3.5 py-3 text-left text-xs font-semibold text-ink-3;
+  }
+  .pack-table td {
+    @apply border-b border-line px-3.5 py-3 align-middle;
+  }
+  @media (max-width: 640px) {
+    .pack-table th,
+    .pack-table td {
+      @apply px-2.5 py-2.5;
+    }
+    .pack-table {
+      @apply text-[13px];
+    }
+  }
+  .status-select {
+    @apply rounded-[6px] border border-line-strong bg-surface px-2 py-1 text-xs text-ink focus:border-forest focus:outline-none;
+  }
+
+  /* ---------- 模态框 ---------- */
+  .modal-backdrop {
+    @apply fixed inset-0 z-[60] flex items-center justify-center bg-[rgba(20,28,24,0.54)] p-5 backdrop-blur-[3px];
+  }
+  .modal-card {
+    @apply relative max-h-[88vh] w-full overflow-y-auto rounded-lg bg-surface p-6 shadow-modal;
+  }
+  .modal-close {
+    @apply absolute right-[18px] top-[18px] grid h-8 w-8 place-items-center rounded bg-muted text-ink-2 hover:bg-line hover:text-ink;
+  }
+
+  /* ---------- 空状态 ---------- */
+  .empty-state {
+    @apply rounded-md border border-dashed border-line-strong bg-surface px-5 py-14 text-center;
+  }
+  .empty-state h3 {
+    @apply mb-2 text-xl font-semibold text-ink;
+  }
+  .empty-state p {
+    @apply mx-auto mb-5 max-w-md text-sm text-ink-2;
+  }
+
+  .toast {
+    @apply pointer-events-none fixed left-1/2 top-20 z-[80] -translate-x-1/2 rounded bg-ink px-4 py-2.5 text-[13px] text-white shadow-lift;
+  }
+}
+
+@media (max-width: 900px) {
+  .pack-dashboard {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

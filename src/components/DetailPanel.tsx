@@ -18,6 +18,7 @@ type Props = {
   onDelete: () => void
 }
 
+/** 详情模态框里的规格面板 + 行内编辑。逻辑与 v1 一致，只换了皮肤。 */
 export default function DetailPanel({ gear, item, onSaveGear, onSaveItem, onDelete }: Props) {
   const [editing, setEditing] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -39,58 +40,59 @@ export default function DetailPanel({ gear, item, onSaveGear, onSaveItem, onDele
   }
 
   return (
-    <div className="border-t border-stone-100 bg-stone-50 px-3 py-2.5">
-      <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
-        {gear.summary ? <div className="col-span-2 text-stone-600">{gear.summary}</div> : null}
+    <div className="bg-canvas px-4 py-3.5">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-3">
         {category.specSchema.map((field) => {
           const value = gear.spec?.[field.key]
           if (value == null || value === '') return null
           return (
-            <div key={field.key} className="flex gap-1.5">
-              <span className="shrink-0 text-stone-400">{field.label}</span>
-              <span className="text-stone-700">
+            <div key={field.key}>
+              <span className="block text-[11px] text-ink-3">{field.label}</span>
+              <span className="tnum text-[13px] font-medium text-ink">
                 {value}
                 {field.unit && field.unit !== '—' ? (
-                  <span className="ml-0.5 text-stone-400">{field.unit}</span>
+                  <span className="ml-0.5 text-ink-3">{field.unit}</span>
                 ) : null}
               </span>
             </div>
           )
         })}
-        <div className="flex gap-1.5">
-          <span className="shrink-0 text-stone-400">标价</span>
-          <span className="tnum text-stone-700">{formatPrice(gear.price)}</span>
+        <div>
+          <span className="block text-[11px] text-ink-3">标价</span>
+          <span className="tnum text-[13px] font-medium text-ink">{formatPrice(gear.price)}</span>
         </div>
-        <div className="flex gap-1.5">
-          <span className="shrink-0 text-stone-400">入手价</span>
-          <span className="tnum text-stone-700">{formatPrice(item.acquired_price)}</span>
+        <div>
+          <span className="block text-[11px] text-ink-3">入手价</span>
+          <span className="tnum text-[13px] font-medium text-ink">
+            {formatPrice(item.acquired_price)}
+          </span>
         </div>
-        <div className="flex gap-1.5">
-          <span className="shrink-0 text-stone-400">单件重量</span>
-          <span className="tnum text-stone-700">
+        <div>
+          <span className="block text-[11px] text-ink-3">单件重量</span>
+          <span className="tnum text-[13px] font-medium text-ink">
             {formatWeight(gear.weight_g)} · {WEIGHT_CLASS_LABELS[gear.weight_class]}
           </span>
         </div>
-        <div className="flex gap-1.5">
-          <span className="shrink-0 text-stone-400">使用状态</span>
-          <span className="text-stone-700">{GEAR_STATUS_LABELS[item.status]}</span>
+        <div>
+          <span className="block text-[11px] text-ink-3">使用状态</span>
+          <span className="text-[13px] font-medium text-ink">{GEAR_STATUS_LABELS[item.status]}</span>
         </div>
         {gear.note ? (
-          <div className="col-span-2 flex gap-1.5">
-            <span className="shrink-0 text-stone-400">备注</span>
-            <span className="whitespace-pre-wrap text-stone-700">{gear.note}</span>
+          <div className="col-span-2 sm:col-span-3">
+            <span className="block text-[11px] text-ink-3">备注</span>
+            <span className="whitespace-pre-wrap text-[13px] text-ink-2">{gear.note}</span>
           </div>
         ) : null}
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-1.5">
-        <button type="button" className="btn-outline h-7 text-xs" onClick={() => setEditing(true)}>
-          编辑
+      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
+        <button type="button" className="btn-outline btn-sm" onClick={() => setEditing(true)}>
+          编辑规格
         </button>
-        <label className="flex items-center gap-1 text-xs text-stone-500">
+        <label className="flex items-center gap-1.5 text-xs text-ink-3">
           状态
           <select
-            className="rounded border border-stone-300 bg-white px-1 py-0.5 text-xs text-stone-700"
+            className="status-select"
             value={item.status}
             onChange={(event) =>
               void onSaveItem({ ...item, status: event.target.value as GearStatus })
@@ -106,29 +108,21 @@ export default function DetailPanel({ gear, item, onSaveGear, onSaveItem, onDele
         <span className="flex-1" />
         {confirmDelete ? (
           <span className="flex items-center gap-1.5">
-            <span className="text-xs text-stone-500">确认删除？</span>
-            <button
-              type="button"
-              className="btn h-7 bg-red-600 text-xs text-white hover:bg-red-700"
-              onClick={onDelete}
-            >
-              删除
+            <span className="text-xs text-ink-2">确认从清单移除？</span>
+            <button type="button" className="btn btn-sm bg-danger text-white hover:bg-[#9c2a21]" onClick={onDelete}>
+              移除
             </button>
-            <button
-              type="button"
-              className="btn-ghost h-7 text-xs"
-              onClick={() => setConfirmDelete(false)}
-            >
+            <button type="button" className="btn-ghost btn-sm" onClick={() => setConfirmDelete(false)}>
               取消
             </button>
           </span>
         ) : (
           <button
             type="button"
-            className="btn-ghost h-7 text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
+            className="btn-ghost btn-sm danger-text"
             onClick={() => setConfirmDelete(true)}
           >
-            删除
+            从清单移除
           </button>
         )}
       </div>
@@ -210,8 +204,7 @@ function GearEditForm({
       })
       await onSaveItem({
         ...item,
-        acquired_price:
-          acquiredPrice.trim() === '' ? undefined : Number(acquiredPrice),
+        acquired_price: acquiredPrice.trim() === '' ? undefined : Number(acquiredPrice),
       })
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -221,19 +214,27 @@ function GearEditForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="border-t border-stone-200 bg-white px-3 py-3" noValidate>
-      <div className="grid grid-cols-2 gap-2">
-        <label className="col-span-2">
+    <form onSubmit={handleSubmit} className="bg-surface px-4 py-3.5" noValidate>
+      <div className="grid gap-2.5 sm:grid-cols-2">
+        <label className="sm:col-span-2">
           <span className="label">名称</span>
-          <input className="field" value={name} onChange={(e) => setName(e.target.value)} />
+          <input className="field" value={name} onChange={(event) => setName(event.target.value)} />
         </label>
         <label>
           <span className="label">品牌</span>
-          <input className="field" value={brand} onChange={(e) => setBrand(e.target.value)} />
+          <input
+            className="field"
+            value={brand}
+            onChange={(event) => setBrand(event.target.value)}
+          />
         </label>
         <label>
           <span className="label">品类</span>
-          <select className="field" value={category} onChange={(e) => setCategory(e.target.value)}>
+          <select
+            className="field"
+            value={category}
+            onChange={(event) => setCategory(event.target.value)}
+          >
             {CATEGORIES.map((option) => (
               <option key={option.id} value={option.id}>
                 {option.label}
@@ -249,7 +250,7 @@ function GearEditForm({
             inputMode="numeric"
             min={1}
             value={weightG}
-            onChange={(e) => setWeightG(e.target.value)}
+            onChange={(event) => setWeightG(event.target.value)}
           />
         </label>
         <label>
@@ -259,7 +260,7 @@ function GearEditForm({
             type="number"
             inputMode="numeric"
             value={price}
-            onChange={(e) => setPrice(e.target.value)}
+            onChange={(event) => setPrice(event.target.value)}
           />
         </label>
         <label>
@@ -267,7 +268,7 @@ function GearEditForm({
           <select
             className="field"
             value={weightClass}
-            onChange={(e) => setWeightClass(e.target.value as WeightClass)}
+            onChange={(event) => setWeightClass(event.target.value as WeightClass)}
           >
             {WEIGHT_CLASS_OPTIONS.map((option) => (
               <option key={option} value={option}>
@@ -283,7 +284,7 @@ function GearEditForm({
             type="number"
             inputMode="numeric"
             value={acquiredPrice}
-            onChange={(e) => setAcquiredPrice(e.target.value)}
+            onChange={(event) => setAcquiredPrice(event.target.value)}
           />
         </label>
         {getCategory(category).specSchema.map((field) => (
@@ -296,27 +297,27 @@ function GearEditForm({
               className={`field ${field.kind === 'number' ? 'tnum' : ''}`}
               type={field.kind === 'number' ? 'number' : 'text'}
               value={spec[field.key] ?? ''}
-              onChange={(e) =>
-                setSpec((previous) => ({ ...previous, [field.key]: e.target.value }))
+              onChange={(event) =>
+                setSpec((previous) => ({ ...previous, [field.key]: event.target.value }))
               }
             />
           </label>
         ))}
-        <label className="col-span-2">
+        <label className="sm:col-span-2">
           <span className="label">备注</span>
           <textarea
-            className="field min-h-[52px] resize-y"
+            className="field min-h-[60px] resize-y"
             value={note}
-            onChange={(e) => setNote(e.target.value)}
+            onChange={(event) => setNote(event.target.value)}
           />
         </label>
       </div>
-      {error ? <p className="mt-2 text-xs text-red-600">{error}</p> : null}
-      <div className="mt-2 flex justify-end gap-1.5">
-        <button type="button" className="btn-ghost" onClick={onCancel}>
+      {error ? <p className="mt-2 text-xs text-danger">{error}</p> : null}
+      <div className="mt-3 flex justify-end gap-2 border-t border-line pt-3">
+        <button type="button" className="btn-ghost btn-sm" onClick={onCancel}>
           取消
         </button>
-        <button type="submit" className="btn-primary" disabled={busy}>
+        <button type="submit" className="btn-primary btn-sm" disabled={busy}>
           {busy ? '保存中…' : '保存'}
         </button>
       </div>
