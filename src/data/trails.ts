@@ -35,10 +35,11 @@ export const TRAILS: Trail[] = [
       '走过两次武功山，最深的体会是：天气预报在山脊上基本失效。山下大太阳，上到绝望坡可能瞬间起雾下雨降温 10°C。核心原则是【可靠 3L 冲锋衣 + 抓绒行进 + 轻量羽绒营地保命 + 湿地止滑鞋】。',
     gearIds: [
       'montbell-storm-cruiser-jacket',
-      'unbound-merino-150-tee',
+      'patagonia-r1-air-full-zip',
       'montbell-ex-light-down-jacket',
-      'gregory-paragon-48',
-      'salomon-x-ultra-4-gtx',
+      'gregory-zulu-55',
+      'hoka-anacapa-2-mid-gtx',
+      'black-diamond-distance-carbon-z',
       'black-diamond-spot-400',
     ],
     tips: [
@@ -57,17 +58,13 @@ export const TRAILS: Trail[] = [
     weatherAlert: '紫外线极强、28 道拐暴晒干热、早晚峡谷风冷',
     authorNote:
       '非常适合作为人生第一条多日徒步线！沿途客栈成熟，完全不需要背帐篷和炉具。装备思路就是【做减法】：轻量化 30L 包 + 透气防风雨壳 + 抓绒，把负重压到 6kg 以内，才能在 Halfway 爽看玉龙雪山。',
-    // 原型这份清单只有 5 件（硬壳 / 抓绒 / 包 / 鞋 / 杖）。原型硬壳映射到我们库里的
-    // 软壳 Houdini Air 后就不再有雨具，抓绒也没有对应品类，所以按品类补了两件：
-    // 雨具 montbell-storm-cruiser-jacket、保暖 montbell-ex-light-down-jacket。
     gearIds: [
-      'patagonia-houdini-air',
-      'unbound-merino-150-tee',
-      'montbell-ex-light-down-jacket',
-      'montbell-storm-cruiser-jacket',
-      'osprey-talon-22',
-      'salomon-x-ultra-4-gtx',
-      'black-diamond-spot-400',
+      'tnf-summit-papsura-futurelight',
+      'patagonia-r1-air-full-zip',
+      'mountain-hardwear-ghost-whisperer-2',
+      'osprey-talon-33',
+      'hoka-anacapa-2-mid-gtx',
+      'black-diamond-distance-carbon-z',
     ],
     tips: [
       '28 道拐非常晒且干燥，带足 1.5L 水+电解质粉，轻壳收包里防午后变天即可。',
@@ -86,12 +83,12 @@ export const TRAILS: Trail[] = [
     authorNote:
       '雨崩不是休闲古镇，冰湖线单日往返 14km 且海拔爬升到 3900m，最后一段笑农垭口风雪说来就来。装备不能省在【冲锋衣耐磨防风】和【鞋子防水防滑】上——踩进 10 厘米马粪泥坑时，你会感谢 GTX 中帮鞋。',
     gearIds: [
-      'arc-teryx-beta-lt',
-      'unbound-merino-150-tee',
+      'kailas-mont-x',
+      'patagonia-r1-air-full-zip',
       'montbell-ex-light-down-jacket',
-      'osprey-talon-22',
-      'salomon-x-ultra-4-gtx',
-      'black-diamond-spot-400',
+      'osprey-talon-33',
+      'hoka-anacapa-2-mid-gtx',
+      'black-diamond-distance-carbon-z',
     ],
     tips: [
       '住上下雨崩村客栈，每天背 33L 轻装包出发即可，重装包留客栈。',

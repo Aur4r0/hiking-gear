@@ -11,6 +11,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   'sleeping-pad': '#8c6d46',
   'trail-shoes': '#9c6644',
   softshell: '#4f6d7a',
+  fleece: '#5a6e4c',
   hardshell: '#d95d39',
   'down-jacket': '#b8533a',
   stove: '#7b8781',
@@ -18,6 +19,7 @@ const CATEGORY_COLORS: Record<string, string> = {
   cookware: '#5c6b73',
   'base-layer': '#7a3e48',
   headlamp: '#b86e00',
+  'trekking-poles': '#4e5d78',
 }
 
 const FALLBACK_COLOR = '#7b8781'
@@ -98,6 +100,10 @@ export function keySpec(gear: Gear): string | undefined {
       if (specText(gear, 'material')) parts.push(specText(gear, 'material'))
       if (specText(gear, 'fit')) parts.push(specText(gear, 'fit'))
       break
+    case 'fleece':
+      if (specText(gear, 'weight_gsm')) parts.push(`${specText(gear, 'weight_gsm')} g/m²`)
+      if (specText(gear, 'material')) parts.push(specText(gear, 'material'))
+      break
     case 'down-jacket': {
       if (specText(gear, 'fill')) parts.push(specText(gear, 'fill'))
       if (specText(gear, 'fill_weight_g')) {
@@ -118,6 +124,14 @@ export function keySpec(gear: Gear): string | undefined {
     case 'headlamp':
       if (specText(gear, 'lumens')) parts.push(`${specText(gear, 'lumens')} lm`)
       if (specText(gear, 'battery')) parts.push(specText(gear, 'battery'))
+      break
+    case 'trekking-poles':
+      if (specText(gear, 'weight_per_pole_g')) {
+        parts.push(`单支 ${specText(gear, 'weight_per_pole_g')}g`)
+      }
+      if (specText(gear, 'collapsed_cm')) {
+        parts.push(`折叠 ${specText(gear, 'collapsed_cm')}cm`)
+      }
       break
     default:
       break
@@ -175,6 +189,10 @@ export function scenarioTags(gear: Gear): string[] {
     case 'softshell':
       if (gear.weight_g <= 200) add('超轻风衣')
       break
+    case 'fleece':
+      add('行进保暖')
+      if (gear.weight_g <= 300) add('轻量抓绒')
+      break
     case 'down-jacket': {
       const fp = Number(specText(gear, 'fill_power'))
       if (Number.isFinite(fp) && fp >= 800) add('800FP+')
@@ -192,6 +210,10 @@ export function scenarioTags(gear: Gear): string[] {
       break
     case 'base-layer':
       if (specText(gear, 'material').includes('美利奴')) add('美利奴')
+      break
+    case 'trekking-poles':
+      if (specText(gear, 'material').includes('碳')) add('碳纤维')
+      if (Number(specText(gear, 'collapsed_cm')) <= 45) add('折叠便携')
       break
     default:
       break

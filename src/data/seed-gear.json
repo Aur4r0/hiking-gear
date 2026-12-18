@@ -513,5 +513,508 @@
       "material": "二氧化氯"
     },
     "summary": "二氧化氯净水药片，30 分钟起效，应急备份用"
+  },
+  {
+    "id": "patagonia-r1-air-full-zip",
+    "name": "R1 Air Full-Zip Hoody",
+    "brand": "Patagonia",
+    "category": "fleece",
+    "weight_g": 366,
+    "price": 1499,
+    "weight_class": "worn",
+    "spec": {
+      "material": "100% 再生聚酯中空纱提花抓绒",
+      "weight_gsm": 193,
+      "fit": "修身",
+      "hood": "带帽"
+    },
+    "summary": "锯齿纹理高透气抓绒连帽，行进爬升时排汗快，适合作为三季中层"
+  },
+  {
+    "id": "patagonia-r1-air-crew",
+    "name": "R1 Air Crew",
+    "brand": "Patagonia",
+    "category": "fleece",
+    "weight_g": 278,
+    "price": 1099,
+    "weight_class": "worn",
+    "spec": {
+      "material": "100% 再生聚酯中空纱提花抓绒",
+      "weight_gsm": 193,
+      "fit": "修身",
+      "hood": "无帽"
+    },
+    "summary": "圆领套头版 R1 Air，比连帽款轻近 90g，便于与硬壳领口叠穿"
+  },
+  {
+    "id": "montbell-chameece-jacket",
+    "name": "Chameece Jacket",
+    "brand": "Montbell",
+    "category": "fleece",
+    "weight_g": 245,
+    "price": 460,
+    "weight_class": "worn",
+    "spec": {
+      "material": "Chameece 超细聚酯微抓绒",
+      "weight_gsm": 160,
+      "fit": "常规",
+      "hood": "无帽"
+    },
+    "summary": "245g 轻薄微抓绒开衫，收纳体积小，适合春秋季行进保暖或营地打底"
+  },
+  {
+    "id": "decathlon-mh500-fleece",
+    "name": "MH500 徒步抓绒",
+    "brand": "Decathlon",
+    "category": "fleece",
+    "weight_g": 340,
+    "price": 199,
+    "weight_class": "worn",
+    "spec": {
+      "material": "再生聚酯弹力微网格抓绒",
+      "weight_gsm": 290,
+      "fit": "运动",
+      "hood": "无帽"
+    },
+    "summary": "高性价比入门行进抓绒，背部微网格拼接散热，适合 7–10°C 凉爽天徒步"
+  },
+  {
+    "id": "mammut-aconcagua-ml-jacket",
+    "name": "Aconcagua ML Jacket",
+    "brand": "Mammut",
+    "category": "fleece",
+    "weight_g": 367,
+    "price": 1580,
+    "weight_class": "worn",
+    "spec": {
+      "material": "Polartec Power Stretch Pro",
+      "weight_gsm": 250,
+      "fit": "运动修身",
+      "hood": "无帽"
+    },
+    "summary": "外层耐磨尼龙面、内里拉绒的弹力抓绒，适合寒冷山区与技术地形叠穿"
+  },
+  {
+    "id": "osprey-talon-33",
+    "name": "Talon 33",
+    "brand": "Osprey",
+    "category": "backpack",
+    "weight_g": 1260,
+    "price": 1499,
+    "weight_class": "pack",
+    "spec": {
+      "capacity_l": 33,
+      "material": "100D×210D 再生高韧尼龙",
+      "frame": "AirScape 泡沫背板"
+    },
+    "summary": "33L 轻量顶包结构背包，适合住客栈的 2–4 天轻装走线或冬季单日线"
+  },
+  {
+    "id": "gregory-zulu-55",
+    "name": "Zulu 55",
+    "brand": "Gregory",
+    "category": "backpack",
+    "weight_g": 1896,
+    "price": 1899,
+    "weight_class": "pack",
+    "spec": {
+      "capacity_l": 55,
+      "material": "210D 蜂巢防撕尼龙",
+      "frame": "FreeFloat 悬浮网架背负"
+    },
+    "summary": "55L 悬浮透气背负重装包，带大 U 形前开口，适合 3–5 天自背露营"
+  },
+  {
+    "id": "hoka-anacapa-2-mid-gtx",
+    "name": "Anacapa 2 Mid GTX",
+    "brand": "HOKA",
+    "category": "trail-shoes",
+    "weight_g": 1020,
+    "price": 1599,
+    "weight_class": "worn",
+    "spec": {
+      "weight_per_shoe_g": 510,
+      "drop_mm": 8,
+      "upper": "防水磨砂皮 + GORE-TEX",
+      "outsole": "Vibram Megagrip"
+    },
+    "summary": "厚底缓震中帮防水徒步鞋，泥泞湿滑路面抓地稳，兼顾脚踝支撑"
+  },
+  {
+    "id": "black-diamond-distance-carbon-z",
+    "name": "Distance Carbon Z",
+    "brand": "Black Diamond",
+    "category": "trekking-poles",
+    "weight_g": 284,
+    "price": 1499,
+    "weight_class": "pack",
+    "spec": {
+      "material": "100% 碳纤维",
+      "collapsed_cm": 40,
+      "weight_per_pole_g": 142,
+      "shock_absorber": "无"
+    },
+    "summary": "定长 Z 型三节折叠碳素登山杖（120cm 一对），收折快、轻量化走线常用"
+  },
+  {
+    "id": "black-diamond-alpine-carbon-cork",
+    "name": "Alpine Carbon Cork",
+    "brand": "Black Diamond",
+    "category": "trekking-poles",
+    "weight_g": 486,
+    "price": 1480,
+    "weight_class": "pack",
+    "spec": {
+      "material": "100% 碳纤维",
+      "collapsed_cm": 61,
+      "weight_per_pole_g": 243,
+      "shock_absorber": "无"
+    },
+    "summary": "三节伸缩软木手柄碳杖（一对），FlickLock Pro 外锁稳固，适合重装四季线"
+  },
+  {
+    "id": "leki-makalu-fx-carbon",
+    "name": "Makalu FX Carbon",
+    "brand": "LEKI",
+    "category": "trekking-poles",
+    "weight_g": 508,
+    "price": 1880,
+    "weight_class": "pack",
+    "spec": {
+      "material": "PRC 1000 碳纤维",
+      "collapsed_cm": 40,
+      "weight_per_pole_g": 254,
+      "shock_absorber": "无"
+    },
+    "summary": "可调长度折叠碳素登山杖（一对），折叠后仅 40cm，兼顾强度与收纳便携"
+  },
+  {
+    "id": "black-diamond-trail-pro-shock",
+    "name": "Trail Pro Shock",
+    "brand": "Black Diamond",
+    "category": "trekking-poles",
+    "weight_g": 590,
+    "price": 1150,
+    "weight_class": "pack",
+    "spec": {
+      "material": "7075 铝合金",
+      "collapsed_cm": 68,
+      "weight_per_pole_g": 295,
+      "shock_absorber": "有（握把内置四级缓震）"
+    },
+    "summary": "耐造铝合金避震伸缩杖（一对），连续长下坡可减轻手腕与肘部冲击"
+  },
+  {
+    "id": "kailas-mont-x",
+    "name": "MONT-X",
+    "brand": "Kailas",
+    "category": "hardshell",
+    "weight_g": 580,
+    "price": 2800,
+    "weight_class": "worn",
+    "spec": {
+      "material": "75D GORE-TEX 3L",
+      "waterproof": "20,000mm+",
+      "breathability": "腋下双向透气拉链"
+    },
+    "summary": "75D 耐磨 3L 全天候硬壳，防风雪与抗刮蹭能力强，适合高海拔线路"
+  },
+  {
+    "id": "tnf-summit-papsura-futurelight",
+    "name": "Summit Papsura FUTURELIGHT",
+    "brand": "The North Face",
+    "category": "hardshell",
+    "weight_g": 224,
+    "price": 3200,
+    "weight_class": "worn",
+    "spec": {
+      "material": "7D×15D FUTURELIGHT 3L",
+      "waterproof": "全压胶防水",
+      "breathability": "高透气纳米纺丝膜"
+    },
+    "summary": "224g 超轻 3L 防水硬壳，可自收纳进口袋，适合轻量化快速穿越备用"
+  },
+  {
+    "id": "decathlon-mh500-hardshell",
+    "name": "MH500 3L 防水冲锋衣",
+    "brand": "Decathlon",
+    "category": "hardshell",
+    "weight_g": 574,
+    "price": 699,
+    "weight_class": "worn",
+    "spec": {
+      "material": "3L 防水透气压胶面料",
+      "waterproof": "20,000mm",
+      "breathability": "RET = 6"
+    },
+    "summary": "入门预算友好的 3L 压胶硬壳，配腋下透气拉链，国内常规三季线够用"
+  },
+  {
+    "id": "arc-teryx-cerium-hoody",
+    "name": "Cerium Hoody",
+    "brand": "Arc'teryx",
+    "category": "down-jacket",
+    "weight_g": 337,
+    "price": 3600,
+    "weight_class": "pack",
+    "spec": {
+      "fill": "850FP 鹅绒 + Coreloft 分区棉",
+      "fill_power": 850,
+      "fill_weight_g": 122,
+      "material": "15D Arato 再生尼龙"
+    },
+    "summary": "850FP 鹅绒与易潮部位化纤棉分区填充，营地静态保暖和寒冷中层兼顾"
+  },
+  {
+    "id": "mountain-hardwear-ghost-whisperer-2",
+    "name": "Ghost Whisperer/2 Hoody",
+    "brand": "Mountain Hardwear",
+    "category": "down-jacket",
+    "weight_g": 249,
+    "price": 2400,
+    "weight_class": "pack",
+    "spec": {
+      "fill": "800FP 拒水鹅绒",
+      "fill_power": 800,
+      "fill_weight_g": 84,
+      "material": "10D 再生防撕尼龙"
+    },
+    "summary": "249g 超轻排骨羽绒连帽，压缩后体积小，适合三季轻量化营地保暖"
+  },
+  {
+    "id": "rab-microlight-alpine-jacket",
+    "name": "Microlight Alpine Jacket",
+    "brand": "Rab",
+    "category": "down-jacket",
+    "weight_g": 428,
+    "price": 1950,
+    "weight_class": "pack",
+    "spec": {
+      "fill": "700FP 再生拒水羽绒",
+      "fill_power": 700,
+      "fill_weight_g": 152,
+      "material": "30D Pertex Quantum 尼龙"
+    },
+    "summary": "30D 耐磨外层面料与 152g 充绒量，抗风耐造，适合秋冬高海拔营地"
+  },
+  {
+    "id": "smartwool-classic-thermal-merino-crew",
+    "name": "Classic Thermal Merino 250 长袖",
+    "brand": "Smartwool",
+    "category": "base-layer",
+    "weight_g": 218,
+    "price": 850,
+    "weight_class": "worn",
+    "spec": {
+      "material": "100% 美利奴羊毛",
+      "weight_gsm": 250
+    },
+    "summary": "250g/m² 中厚美利奴打底长袖，适合深秋冬季徒步或高海拔低温睡眠打底"
+  },
+  {
+    "id": "icebreaker-200-oasis-ls-crewe",
+    "name": "200 Oasis 美利奴长袖",
+    "brand": "Icebreaker",
+    "category": "base-layer",
+    "weight_g": 217,
+    "price": 780,
+    "weight_class": "worn",
+    "spec": {
+      "material": "18.9μ 100% 美利奴羊毛",
+      "weight_gsm": 200
+    },
+    "summary": "200g/m² 三季通用美利奴长袖，多日连续穿着抗异味，贴身不扎"
+  },
+  {
+    "id": "patagonia-capilene-cool-daily-shirt",
+    "name": "Capilene Cool Daily 速干短袖",
+    "brand": "Patagonia",
+    "category": "base-layer",
+    "weight_g": 128,
+    "price": 380,
+    "weight_class": "worn",
+    "spec": {
+      "material": "再生聚酯纤维速干针织",
+      "weight_gsm": 125
+    },
+    "summary": "128g 化纤速干短袖，排汗快干且耐洗耐磨，适合炎热湿润路线"
+  },
+  {
+    "id": "snow-peak-trek-900-titanium",
+    "name": "Trek 900 钛套锅",
+    "brand": "Snow Peak",
+    "category": "cookware",
+    "weight_g": 175,
+    "price": 420,
+    "weight_class": "pack",
+    "spec": {
+      "capacity_l": 0.9,
+      "material": "日本纯钛"
+    },
+    "summary": "900ml 钛锅配可当煎盘的锅盖，内部刚好塞下 230g 气罐和小型炉头"
+  },
+  {
+    "id": "msr-titan-kettle-900",
+    "name": "Titan 钛壶 900ml",
+    "brand": "MSR",
+    "category": "cookware",
+    "weight_g": 126,
+    "price": 460,
+    "weight_class": "pack",
+    "spec": {
+      "capacity_l": 0.9,
+      "material": "纯钛"
+    },
+    "summary": "126g 带导流嘴的 900ml 钛锅，烧水冲泡冻干餐顺手，单双人皆宜"
+  },
+  {
+    "id": "evernew-titanium-ul-pot-900",
+    "name": "ECA252R 超轻矮胖钛锅 900ml",
+    "brand": "Evernew",
+    "category": "cookware",
+    "weight_g": 115,
+    "price": 480,
+    "weight_class": "pack",
+    "spec": {
+      "capacity_l": 0.9,
+      "material": "0.3mm 日本纯钛"
+    },
+    "summary": "115g 宽底薄壁钛锅，受热面积大、放炉头上稳固，轻量化单人煮饭好用"
+  },
+  {
+    "id": "nitecore-nu25-400-ul",
+    "name": "NU25 400 UL",
+    "brand": "Nitecore",
+    "category": "headlamp",
+    "weight_g": 45,
+    "price": 238,
+    "weight_class": "pack",
+    "spec": {
+      "lumens": 400,
+      "battery": "内置 650mAh 锂电池（USB-C）",
+      "runtime_h": 10,
+      "waterproof": "IP66"
+    },
+    "summary": "45g 超轻细绳头带充电式主力头灯，双光源加红光，轻量化长线标配"
+  },
+  {
+    "id": "petzl-bindi",
+    "name": "Bindi",
+    "brand": "Petzl",
+    "category": "headlamp",
+    "weight_g": 35,
+    "price": 320,
+    "weight_class": "pack",
+    "spec": {
+      "lumens": 200,
+      "battery": "内置 680mAh 锂电池",
+      "runtime_h": 3,
+      "waterproof": "IPX4"
+    },
+    "summary": "35g 极轻备用或营地头灯，细绳可挂脖，适合不计划长时间夜行的线路"
+  },
+  {
+    "id": "fenix-hm50r-v2",
+    "name": "HM50R V2.0",
+    "brand": "Fenix",
+    "category": "headlamp",
+    "weight_g": 78,
+    "price": 368,
+    "weight_class": "pack",
+    "spec": {
+      "lumens": 700,
+      "battery": "16340 锂电池 / CR123A（USB-C）",
+      "runtime_h": 8,
+      "waterproof": "IP68"
+    },
+    "summary": "700 流明铝合金防水拐角头灯，支持耐低温电池，适合夜爬与恶劣天气"
+  },
+  {
+    "id": "brs-3000t",
+    "name": "BRS-3000T 钛合金气炉",
+    "brand": "BRS",
+    "category": "stove",
+    "weight_g": 26,
+    "price": 105,
+    "weight_class": "pack",
+    "spec": {
+      "fuel": "异丁烷气罐",
+      "boil_time_min": 3
+    },
+    "summary": "26g 口袋大小超轻钛合金炉头，适合单人烧水冲泡，大风环境需配挡风板"
+  },
+  {
+    "id": "jetboil-flash",
+    "name": "Flash 集热炉",
+    "brand": "Jetboil",
+    "category": "stove",
+    "weight_g": 371,
+    "price": 1080,
+    "weight_class": "pack",
+    "spec": {
+      "fuel": "异丁烷气罐",
+      "boil_time_min": 2
+    },
+    "summary": "1L 集热炉锅一体系统，2 分钟烧开 500ml 水，高海拔省气且抗风好"
+  },
+  {
+    "id": "nalgene-wide-mouth-1l",
+    "name": "Wide Mouth 1L 宽口水壶",
+    "brand": "Nalgene",
+    "category": "water",
+    "weight_g": 177,
+    "price": 120,
+    "weight_class": "pack",
+    "spec": {
+      "capacity_l": 1,
+      "material": "Tritan Renew 共聚酯"
+    },
+    "summary": "耐摔耐沸水的 1L 经典硬质水壶，冬季露营可灌热水当暖水袋放进睡袋"
+  },
+  {
+    "id": "platypus-quickdraw-1l",
+    "name": "QuickDraw 1L 滤水系统",
+    "brand": "Platypus",
+    "category": "water",
+    "weight_g": 95,
+    "price": 390,
+    "weight_class": "pack",
+    "spec": {
+      "capacity_l": 1,
+      "filter_um": "0.2μm",
+      "material": "中空纤维 + 1L 软水袋"
+    },
+    "summary": "95g 挤压式滤水套装，流速快、摇晃即可反冲洗，自带双盖防漏"
+  },
+  {
+    "id": "naturehike-cloud-up-2-20d",
+    "name": "云尚 2 20D 双人帐",
+    "brand": "Naturehike",
+    "category": "tent",
+    "weight_g": 1500,
+    "price": 699,
+    "weight_class": "pack",
+    "spec": {
+      "capacity_p": 2,
+      "material": "20D 涂硅防撕尼龙（PU4000mm）",
+      "floor": "20D 涂硅尼龙（PU4000mm）",
+      "seasons": "三季"
+    },
+    "summary": "入门热门自立式双人三季帐，含配件打包约 1.5kg，单人住宽敞、双人偏紧凑"
+  },
+  {
+    "id": "thermarest-z-lite-sol",
+    "name": "Z Lite Sol 蛋巢垫",
+    "brand": "Therm-a-Rest",
+    "category": "sleeping-pad",
+    "weight_g": 410,
+    "price": 399,
+    "weight_class": "pack",
+    "spec": {
+      "r_value": 2,
+      "thickness_cm": 2,
+      "material": "闭孔发泡棉 + 铝膜反射层"
+    },
+    "summary": "不怕扎漏的经典折叠蛋巢防潮垫，可外挂背包随停随坐，冬季可垫在充气垫下增温"
   }
 ]

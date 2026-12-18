@@ -9,11 +9,11 @@ import {
   type ReactNode,
 } from 'react'
 import type { Gear, InventoryItem } from '../data/types'
-import { useGearStore } from '../state/GearStore'
+import { SEED_GEAR, useGearStore } from '../state/GearStore'
 import CustomGearModal from '../components/CustomGearModal'
 import GearDetailModal from '../components/GearDetailModal'
 
-type DetailTarget = { gear: Gear; item: InventoryItem }
+type DetailTarget = { gear: Gear; item: InventoryItem | null }
 
 type UiValue = {
   openDetail: (gearId: string) => void
@@ -24,7 +24,7 @@ type UiValue = {
 const UiContext = createContext<UiValue | null>(null)
 
 export function UiProvider({ children }: { children: ReactNode }) {
-  const { rows, addCustom } = useGearStore()
+  const { rows, addCustom, addFromSeed } = useGearStore()
   const [detailId, setDetailId] = useState<string | null>(null)
   const [custom, setCustom] = useState<{ name: string } | null>(null)
   const [toast, setToast] = useState<string | null>(null)
@@ -45,7 +45,9 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const detail: DetailTarget | null = useMemo(() => {
     if (!detailId) return null
     const row = rows.find((item) => item.gear.id === detailId)
-    return row ? { gear: row.gear, item: row.item } : null
+    if (row) return { gear: row.gear, item: row.item }
+    const seed = SEED_GEAR.find((item) => item.id === detailId)
+    return seed ? { gear: seed, item: null } : null
   }, [detailId, rows])
 
   const value = useMemo<UiValue>(
@@ -67,6 +69,11 @@ export function UiProvider({ children }: { children: ReactNode }) {
         onRemoved={() => {
           setDetailId(null)
           flash('已从清单中移除')
+        }}
+        onAdd={async (seedId) => {
+          await addFromSeed(seedId)
+          const item = SEED_GEAR.find((seed) => seed.id === seedId)
+          flash(`已加入清单${item ? `：${item.name}` : ''}`)
         }}
       />
 
