@@ -77,6 +77,16 @@ export const CATEGORIES: CategoryDef[] = [
     ],
   },
   {
+    id: 'fleece',
+    label: '抓绒',
+    specSchema: [
+      { key: 'material', label: '面料', kind: 'text' },
+      { key: 'weight_gsm', label: '克重', unit: 'g/m²', kind: 'number' },
+      { key: 'fit', label: '版型', kind: 'text' },
+      { key: 'hood', label: '是否带帽', kind: 'text' },
+    ],
+  },
+  {
     id: 'hardshell',
     label: '硬壳',
     specSchema: [
@@ -136,6 +146,16 @@ export const CATEGORIES: CategoryDef[] = [
       { key: 'battery', label: '电池', kind: 'text' },
       { key: 'runtime_h', label: '续航', unit: 'h', kind: 'number' },
       { key: 'waterproof', label: '防水等级', kind: 'text' },
+    ],
+  },
+  {
+    id: 'trekking-poles',
+    label: '登山杖',
+    specSchema: [
+      { key: 'material', label: '杖身材质', kind: 'text' },
+      { key: 'collapsed_cm', label: '折叠后长度', unit: 'cm', kind: 'number' },
+      { key: 'weight_per_pole_g', label: '单支重量', unit: 'g', kind: 'number' },
+      { key: 'shock_absorber', label: '是否带避震', kind: 'text' },
     ],
   },
 ]
