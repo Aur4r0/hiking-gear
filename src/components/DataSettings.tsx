@@ -3,8 +3,6 @@ import { todayStamp } from '../lib/format'
 import type { ExportBundle, Gear, InventoryItem } from '../data/types'
 
 type Props = {
-  collapsed: boolean
-  onToggle: () => void
   exportAll: () => Promise<ExportBundle>
   importAll: (bundle: ExportBundle) => Promise<{ gear: number; inventory: number }>
 }
@@ -37,14 +35,17 @@ function validateBundle(raw: unknown): ExportBundle {
   }
   return {
     schema_version: 1,
-    exported_at: typeof bundle.exported_at === 'string' ? bundle.exported_at : new Date().toISOString(),
+    exported_at:
+      typeof bundle.exported_at === 'string' ? bundle.exported_at : new Date().toISOString(),
     gear,
     inventory,
   }
 }
 
-export default function DataSettings({ collapsed, onToggle, exportAll, importAll }: Props) {
+/** 页面底部的数据备份区。功能与 v1 完全一致：导出 JSON / 合并导入 JSON。 */
+export default function DataSettings({ exportAll, importAll }: Props) {
   const fileRef = useRef<HTMLInputElement>(null)
+  const [expanded, setExpanded] = useState(false)
   const [pending, setPending] = useState<{ bundle: ExportBundle; fileName: string } | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -105,36 +106,41 @@ export default function DataSettings({ collapsed, onToggle, exportAll, importAll
   }
 
   return (
-    <section className="rounded-lg border border-stone-200 bg-white">
+    <section className="card overflow-hidden">
       <button
         type="button"
-        onClick={onToggle}
-        className="flex w-full items-center justify-between px-3 py-2 text-left"
-        aria-expanded={!collapsed}
+        onClick={() => setExpanded((value) => !value)}
+        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-canvas"
+        aria-expanded={expanded}
       >
-        <span className="text-xs font-semibold uppercase tracking-wide text-stone-500">
-          数据备份
-          <span className="ml-1.5 font-normal normal-case text-stone-400">
-            导出 / 导入 JSON
+        <span>
+          <span className="block text-[13px] font-semibold text-ink">数据备份</span>
+          <span className="block text-[11px] text-ink-3">
+            导出 / 导入 JSON · 换设备或清缓存前先导出
           </span>
         </span>
-        <span className={`text-[10px] text-stone-400 transition-transform ${collapsed ? '' : 'rotate-90'}`}>
+        <span
+          className={`shrink-0 text-[10px] text-ink-3 transition-transform ${expanded ? 'rotate-90' : ''}`}
+          aria-hidden
+        >
           ▶
         </span>
       </button>
 
-      {!collapsed ? (
-        <div className="border-t border-stone-100 px-3 py-2.5">
-          <p className="mb-2 text-[11px] leading-relaxed text-stone-500">
-            数据只存在这台设备的浏览器里。换设备或清缓存前先导出，这是唯一的备份手段。
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            <button type="button" className="btn-outline h-8 text-xs" onClick={handleExport} disabled={busy}>
+      {expanded ? (
+        <div className="border-t border-line px-4 py-3">
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="btn-outline btn-sm"
+              onClick={handleExport}
+              disabled={busy}
+            >
               导出 JSON
             </button>
             <button
               type="button"
-              className="btn-outline h-8 text-xs"
+              className="btn-outline btn-sm"
               onClick={() => fileRef.current?.click()}
               disabled={busy}
             >
@@ -150,18 +156,17 @@ export default function DataSettings({ collapsed, onToggle, exportAll, importAll
           </div>
 
           {pending ? (
-            <div className="mt-2 rounded-md border border-amber-300 bg-amber-50 p-2">
-              <p className="text-xs text-stone-700">
-                即将合并导入{' '}
-                <span className="font-semibold">{pending.fileName}</span>：
+            <div className="mt-3 rounded border border-[#f0d7a6] bg-[#fdf2dc] p-3">
+              <p className="text-xs leading-relaxed text-ink">
+                即将合并导入 <span className="font-semibold">{pending.fileName}</span>：
                 {pending.bundle.gear.length} 件装备 / {pending.bundle.inventory.length} 条清单记录。
                 <br />
-                <span className="text-stone-500">同 id 的条目会被文件里的内容覆盖。</span>
+                <span className="text-ink-2">同 id 的条目会被文件里的内容覆盖。</span>
               </p>
-              <div className="mt-1.5 flex gap-1.5">
+              <div className="mt-2 flex gap-2">
                 <button
                   type="button"
-                  className="btn-primary h-7 text-xs"
+                  className="btn-primary btn-sm"
                   onClick={confirmImport}
                   disabled={busy}
                 >
@@ -169,7 +174,7 @@ export default function DataSettings({ collapsed, onToggle, exportAll, importAll
                 </button>
                 <button
                   type="button"
-                  className="btn-ghost h-7 text-xs"
+                  className="btn-ghost btn-sm"
                   onClick={() => setPending(null)}
                   disabled={busy}
                 >
@@ -179,8 +184,8 @@ export default function DataSettings({ collapsed, onToggle, exportAll, importAll
             </div>
           ) : null}
 
-          {status ? <p className="mt-2 text-[11px] text-moss-700">{status}</p> : null}
-          {error ? <p className="mt-2 text-[11px] text-red-600">{error}</p> : null}
+          {status ? <p className="mt-2 text-[11px] text-ok">{status}</p> : null}
+          {error ? <p className="mt-2 text-[11px] text-danger">{error}</p> : null}
         </div>
       ) : null}
     </section>
