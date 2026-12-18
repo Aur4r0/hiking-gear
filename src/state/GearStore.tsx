@@ -48,6 +48,8 @@ type GearStoreValue = {
   gear: Gear[]
   error: string | null
   addFromSeed: (seedId: string) => Promise<void>
+  /** 批量加入种子库装备（走线清单一键导入）。已在清单里的跳过，不增数量。 */
+  addManyFromSeed: (seedIds: string[]) => Promise<{ added: number; skipped: number }>
   addCustom: (input: CustomGearInput) => Promise<void>
   updateGear: (gear: Gear) => Promise<void>
   deleteGear: (id: string) => Promise<void>
@@ -115,6 +117,29 @@ export function GearStoreProvider({
         await repo.saveGear({ ...seed, visibility: 'private', source: 'catalog' })
       }
       await refresh()
+    },
+    [repo, refresh],
+  )
+
+  const addManyFromSeed = useCallback(
+    async (seedIds: string[]) => {
+      // 一次读全，避免在循环里反复查库；已拥有的直接跳过（不叠加数量）
+      const owned = new Set((await repo.listGear()).map((item) => item.id))
+      let added = 0
+      let skipped = 0
+      for (const seedId of new Set(seedIds)) {
+        if (owned.has(seedId)) {
+          skipped += 1
+          continue
+        }
+        const seed = SEED_GEAR.find((item) => item.id === seedId)
+        if (!seed) continue
+        await repo.saveGear({ ...seed, visibility: 'private', source: 'catalog' })
+        owned.add(seedId)
+        added += 1
+      }
+      if (added > 0) await refresh()
+      return { added, skipped }
     },
     [repo, refresh],
   )
@@ -210,6 +235,7 @@ export function GearStoreProvider({
       gear,
       error,
       addFromSeed,
+      addManyFromSeed,
       addCustom,
       updateGear,
       deleteGear,
@@ -224,6 +250,7 @@ export function GearStoreProvider({
       gear,
       error,
       addFromSeed,
+      addManyFromSeed,
       addCustom,
       updateGear,
       deleteGear,

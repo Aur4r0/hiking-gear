@@ -6,6 +6,7 @@ import ScrollToTop from './ui/ScrollToTop'
 import TopBar from './components/TopBar'
 import CatalogPage from './pages/CatalogPage'
 import PackPage from './pages/PackPage'
+import TrailsPage from './pages/TrailsPage'
 
 export default function App() {
   return (
@@ -20,6 +21,7 @@ export default function App() {
                 <Routes>
                   <Route path="/" element={<Navigate to="/catalog" replace />} />
                   <Route path="/catalog" element={<CatalogPage />} />
+                  <Route path="/trails" element={<TrailsPage />} />
                   <Route path="/pack" element={<PackPage />} />
                   <Route path="*" element={<Navigate to="/catalog" replace />} />
                 </Routes>
