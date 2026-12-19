@@ -1,10 +1,14 @@
+import { Suspense, lazy, useEffect, useState } from 'react'
 import Modal from './Modal'
 import DetailPanel from './DetailPanel'
 import { formatPrice, formatWeight } from '../lib/format'
+import { resolveModel3D } from '../lib/model3d'
 import { keySpec } from '../lib/presentation'
 import { WEIGHT_CLASS_LABELS, getCategory } from '../data/categories'
 import type { Gear, InventoryItem } from '../data/types'
 import { useGearStore } from '../state/GearStore'
+
+const GearPreview3D = lazy(() => import('./GearPreview3D'))
 
 type Props = {
   target: { gear: Gear; item: InventoryItem | null } | null
@@ -15,11 +19,18 @@ type Props = {
 
 export default function GearDetailModal({ target, onClose, onRemoved, onAdd }: Props) {
   const { updateGear, updateItem, deleteGear } = useGearStore()
+  const [viewMode, setViewMode] = useState<'2d' | '3d'>('2d')
+
+  const gearId = target?.gear.id ?? null
+  useEffect(() => {
+    setViewMode('2d')
+  }, [gearId])
 
   if (!target) return null
   const { gear, item } = target
   const category = getCategory(gear.category)
   const key = keySpec(gear)
+  const model3d = resolveModel3D(gear)
   const specEntries = category.specSchema.filter(
     (field) => gear.spec?.[field.key] != null && gear.spec?.[field.key] !== '',
   )
@@ -47,6 +58,64 @@ export default function GearDetailModal({ target, onClose, onRemoved, onAdd }: P
           <Kpi label="计入" value={WEIGHT_CLASS_LABELS[gear.weight_class]} />
         </div>
       )}
+
+      {model3d ? (
+        <div className="mb-4">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs text-ink-2">
+              <span
+                className="h-2.5 w-2.5 shrink-0 rounded-full border border-black/15"
+                style={{ backgroundColor: model3d.color }}
+                aria-hidden
+              />
+              <span className="font-medium text-ink">{model3d.label}</span>
+              <span className="text-ink-3">· 程序化低模示意</span>
+            </div>
+            <div
+              className="inline-flex rounded-md border border-line bg-canvas p-0.5 text-xs"
+              role="group"
+              aria-label="预览模式切换"
+            >
+              <button
+                type="button"
+                aria-pressed={viewMode === '2d'}
+                onClick={() => setViewMode('2d')}
+                className={`rounded px-2.5 py-1 font-medium transition-colors ${
+                  viewMode === '2d' ? 'bg-surface text-forest shadow-card' : 'text-ink-3 hover:text-ink'
+                }`}
+              >
+                2D
+              </button>
+              <button
+                type="button"
+                aria-pressed={viewMode === '3d'}
+                onClick={() => setViewMode('3d')}
+                className={`rounded px-2.5 py-1 font-medium transition-colors ${
+                  viewMode === '3d' ? 'bg-forest text-white shadow-card' : 'text-ink-3 hover:text-ink'
+                }`}
+              >
+                3D 预览
+              </button>
+            </div>
+          </div>
+
+          {viewMode === '3d' ? (
+            <Suspense
+              fallback={
+                <div className="flex h-[240px] items-center justify-center rounded-md border border-line bg-canvas text-xs text-ink-3 md:h-[320px]">
+                  正在加载 3D 引擎…
+                </div>
+              }
+            >
+              <GearPreview3D
+                variant={model3d.variant}
+                color={model3d.color}
+                label={model3d.label}
+              />
+            </Suspense>
+          ) : null}
+        </div>
+      ) : null}
 
       {key ? <div className="gear-key-spec mb-4">{key}</div> : null}
       {gear.summary ? (
