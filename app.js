@@ -20,6 +20,7 @@
   const REC = window.TGRecommendation;
   const SH = window.TGSharedGear;
   const GPX = window.TGGpx;
+  const DEC = window.TGDecision;
 
   const CUSTOM_TRAILS_KEY = "trailgear:v04:customTrails";
 
@@ -301,6 +302,9 @@
 
     if (viewName === "mygear") {
       renderPersonalGearView();
+    }
+    if (viewName === "decision") {
+      renderDecisionView();
     }
     if (viewName === "mypack") {
       renderPack();
@@ -2925,6 +2929,201 @@
     showToast("已保存高清 PNG 清单长图！");
   }
 
+  // ---------- v0.5: Purchase Decision Studio ----------
+  function renderMultiPlans() {
+    const wrap = document.getElementById("decPlanCards");
+    if (!wrap || !DEC) return;
+    const lodging = document.getElementById("decLodgingSel")?.value || "camp";
+    const capRaw = document.getElementById("decBudgetCapInput")?.value;
+    const budgetCap = capRaw === "" || capRaw === undefined ? null : Number(capRaw);
+
+    const plans = DEC.generateMultiPlanComparison({
+      lodging,
+      budgetCap,
+      personalGears: state.personalGear,
+      catalogGears
+    });
+    state.lastDecisionPlans = plans;
+
+    wrap.innerHTML = plans
+      .map((pl) => {
+        const isFeatured = pl.id === "balanced";
+        const deltaNote =
+          pl.savedVsBudgetG > 0
+            ? `<div style="font-size:12px;color:var(--primary);font-weight:600;">较省钱方案减重 ${pl.savedVsBudgetG}g · 均摊 ¥${pl.costPer100gVsBudget}/100g</div>`
+            : pl.id === "budget"
+            ? `<div style="font-size:12px;color:var(--ok);font-weight:600;">已复用个人装备 ${pl.reusedOwnedCount} 件（省去重复购置）</div>`
+            : `<div style="font-size:12px;color:var(--ink-muted);">全库最轻参考上限</div>`;
+        const budgetBadge =
+          pl.id === "balanced" && !pl.withinBudget
+            ? `<span class="card-score-warn">当前预算低于最低补齐成本</span>`
+            : pl.withinBudget
+            ? `<span class="tag-owned">预算内</span>`
+            : `<span class="tag-cat">超预算参考</span>`;
+
+        return `
+          <div class="plan-card ${isFeatured ? "plan-featured" : ""}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <strong style="font-size:17px;">${escapeHTML(pl.label)}</strong>
+              ${budgetBadge}
+            </div>
+            <p style="margin:0;font-size:12.5px;color:var(--ink-muted);">${escapeHTML(pl.desc)}</p>
+            <div class="plan-kpis">
+              <div><span class="spec-label">基础背负</span><strong class="num" style="display:block;font-size:18px;">${W.formatKg(pl.baseWeightG)}</strong></div>
+              <div><span class="spec-label">预计新增支出</span><strong class="num" style="display:block;font-size:18px;color:var(--primary);">${formatPrice(pl.newSpendCny)}</strong></div>
+            </div>
+            ${deltaNote}
+            <ul class="plan-item-list">
+              ${pl.items
+                .map(
+                  (it) => `
+                <li>
+                  <span>${escapeHTML(it.slotLabel)}：<strong>${escapeHTML(it.name)}</strong>${it.isReusedOwned ? ` <span class="tag-owned">复用</span>` : ""}</span>
+                  <span class="num" style="white-space:nowrap;color:var(--ink-muted);">${formatWeight(it.weightG)} · ${it.isReusedOwned ? "¥0" : formatPrice(it.price)}</span>
+                </li>`
+                )
+                .join("")}
+            </ul>
+            <button type="button" class="btn ${isFeatured ? "btn-primary" : "btn-outline"} btn-sm" data-apply-plan="${pl.id}">
+              一键创建为我的行程
+            </button>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
+  function renderTripUpgradeRoadmap() {
+    const wrap = document.getElementById("decUpgradeRoadmap");
+    if (!wrap || !DEC) return;
+    const pack = getActivePack();
+    const m = computeActivePackMetrics(pack);
+    const budget = Number(document.getElementById("decUpgradeBudgetInput")?.value || 0);
+
+    if (!m.activeRows.length) {
+      wrap.innerHTML = `<p style="font-size:13.5px;color:var(--ink-muted);margin:0;">当前激活行程「${escapeHTML(pack?.name || "")}」为空。请先在「线路清单」导入一套行程，即可自动计算最优减重升级路线。</p>`;
+      return;
+    }
+
+    const opt = DEC.optimizeTripUpgrades({
+      activeRows: m.activeRows,
+      personalGears: state.personalGear,
+      catalogGears,
+      upgradeBudget: budget
+    });
+    state.lastUpgradeRoadmap = opt;
+
+    if (!opt.selected.length) {
+      wrap.innerHTML = `<p style="font-size:13.5px;color:var(--ok);margin:0;">✓ 在 ¥${budget.toLocaleString("zh-CN")} 预算内，当前行程「${escapeHTML(pack.name)}」已无性价比更高的减重替换项（可尝试调高升级预算查看进阶方案）。</p>`;
+      return;
+    }
+
+    wrap.innerHTML = `
+      <div class="compare-analysis-box" style="margin-bottom:12px;">
+        <div style="font-size:13px;">当前分析行程：<strong>${escapeHTML(pack.name)}</strong></div>
+        <div style="font-size:14px;margin-top:4px;">
+          按最优「元/100g」推荐 <strong>${opt.selected.length}</strong> 项替换：累计减重 <strong class="num" style="color:var(--ok);">${opt.totalSavedG}g</strong> · 预计支出 <strong class="num" style="color:var(--primary);">${formatPrice(opt.spent)}</strong>${opt.avgCostPer100g !== null ? `（均摊 ¥${opt.avgCostPer100g}/100g）` : ""}
+        </div>
+      </div>
+      ${opt.selected
+        .map(
+          (item, idx) => `
+        <div class="upgrade-row">
+          <div>
+            <div style="font-size:13.5px;"><strong>${escapeHTML(item.currentName)}</strong> → <strong style="color:var(--primary);">${escapeHTML(item.replacement.name)}</strong></div>
+            <div style="font-size:12px;color:var(--ink-muted);">
+              减重 <strong class="num">${item.savedGrams}g</strong> · 需支出 ${formatPrice(item.cashNeeded)} · ${item.costPer100g === 0 ? "复用已有装备（¥0）" : `¥${item.costPer100g}/100g`}
+            </div>
+          </div>
+          <button type="button" class="btn btn-outline btn-xs" data-apply-upgrade-idx="${idx}">应用替换</button>
+        </div>`
+        )
+        .join("")}
+    `;
+  }
+
+  function renderHaitaoCalculator() {
+    const box = document.getElementById("haitaoResultBox");
+    if (!box || !DEC) return;
+    const res = DEC.calculateLandedCost({
+      currency: document.getElementById("haitaoCurrency").value,
+      foreignPrice: document.getElementById("haitaoForeignPrice").value,
+      exchangeRate: document.getElementById("haitaoRate").value,
+      shippingForeign: document.getElementById("haitaoShipForeign").value,
+      forwardingCny: document.getElementById("haitaoForwarding").value,
+      taxRatePct: document.getElementById("haitaoTaxPct").value,
+      domesticPrice: document.getElementById("haitaoDomesticPrice").value
+    });
+
+    box.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px;">
+        <span style="font-size:13px;color:var(--ink-muted);">预计海淘到手总价</span>
+        <strong class="num" style="font-size:28px;color:var(--ink);">${formatPrice(res.totalLandedCny)}</strong>
+      </div>
+      <div style="font-size:12.5px;color:var(--ink-secondary);margin-bottom:8px;" class="num">
+        商品折合 ${formatPrice(res.itemCny)} + 海外运费 ${formatPrice(res.foreignShipCny)} + 国际转运 ${formatPrice(res.forwardingCny)} + 预估税费 ${formatPrice(res.taxCny)}
+      </div>
+      <div style="font-size:13px;font-weight:600;color:${res.savingsVsDomestic !== null && res.savingsVsDomestic >= 200 ? "var(--ok)" : res.savingsVsDomestic !== null && res.savingsVsDomestic < 0 ? "var(--danger)" : "var(--primary)"};">
+        ${escapeHTML(res.verdict)}
+      </div>
+    `;
+  }
+
+  function renderMultiObjectiveTuner() {
+    const grid = document.getElementById("moResultsGrid");
+    if (!grid || !DEC) return;
+    const wW = document.getElementById("moWeight").value;
+    const wV = document.getElementById("moValue").value;
+    const wP = document.getElementById("moProt").value;
+    const wD = document.getElementById("moDur").value;
+    document.getElementById("moValWeight").textContent = wW;
+    document.getElementById("moValValue").textContent = wV;
+    document.getElementById("moValProt").textContent = wP;
+    document.getElementById("moValDur").textContent = wD;
+
+    const category = document.getElementById("moCategorySel").value;
+    const budgetCap = document.getElementById("moBudgetCap").value;
+    const ranked = DEC.scoreMultiObjective(
+      catalogGears,
+      { weight: wW, value: wV, protection: wP, durability: wD },
+      { category, budgetCap }
+    ).slice(0, 6);
+
+    if (!ranked.length) {
+      grid.innerHTML = `<p style="font-size:13.5px;color:var(--ink-muted);margin:0;">当前预算上限下没有符合条件的装备，请适当调高预算。</p>`;
+      return;
+    }
+
+    grid.innerHTML = ranked
+      .map(
+        (r, idx) => `
+        <div class="mo-rank-card" data-action="detail" data-id="${r.gear.id}">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="tag-cat">Top ${idx + 1}</span>
+            <strong class="num" style="color:var(--primary);font-size:14px;">${r.score ?? "—"} 分</strong>
+          </div>
+          <div class="brand-inline-cell">
+            ${gearPhotoHTML(r.gear, "mini")}
+            <div>
+              <strong style="font-size:13.5px;">${escapeHTML(r.gear.name)}</strong>
+              <div style="font-size:11.5px;color:var(--ink-muted);">${escapeHTML(r.gear.brand)}</div>
+            </div>
+          </div>
+          <div class="num" style="font-size:12.5px;color:var(--ink-secondary);">
+            ${formatWeight(r.gear.weight?.value)} · ${formatPrice(r.gear.referencePrice)}
+          </div>
+        </div>`
+      )
+      .join("");
+  }
+
+  function renderDecisionView() {
+    renderMultiPlans();
+    renderTripUpgradeRoadmap();
+    renderHaitaoCalculator();
+    renderMultiObjectiveTuner();
+  }
+
   // ---------- Modal Helpers ----------
   function openModal(id) {
     document.getElementById(id).classList.remove("hidden");
@@ -3508,6 +3707,83 @@
       if (state.activeView === "mypack") pack3dViewer?.resize();
     });
 
+    // v0.5 Purchase Decision controls
+    document.getElementById("decLodgingSel")?.addEventListener("change", renderMultiPlans);
+    document.getElementById("decBudgetCapInput")?.addEventListener("input", renderMultiPlans);
+    document.getElementById("decUpgradeBudgetInput")?.addEventListener("input", renderTripUpgradeRoadmap);
+
+    document.getElementById("decPlanCards")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-apply-plan]");
+      if (!btn || !state.lastDecisionPlans) return;
+      const plan = state.lastDecisionPlans.find((p) => p.id === btn.dataset.applyPlan);
+      if (!plan) return;
+      const lodging = document.getElementById("decLodgingSel")?.value || "camp";
+      const cMap = getCatalogMap();
+      const pMap = getPersonalMap();
+      const newTrip = PL.createTripPack({
+        name: `${plan.label} (${LODGING_LABELS[lodging] || "露营"})`,
+        lodging,
+        targetWeightG: Math.max(4000, Math.round(plan.baseWeightG + 2000)),
+        consumables: { waterMl: 1500, foodG: 1000, fuelG: lodging === "camp" ? 230 : 0, otherG: 0 },
+        items: plan.items.map((it) =>
+          PL.makePackItemFromGear({
+            catalogGear: it.gearId ? cMap.get(it.gearId) : null,
+            personalGear: it.personalGearId ? pMap.get(it.personalGearId) : null,
+            status: it.isReusedOwned ? "ready" : "wishlist",
+            carryType: it.carryType
+          })
+        )
+      });
+      state.packs.push(newTrip);
+      state.activePackId = newTrip.id;
+      saveState();
+      updateStaticCountsAndBadges();
+      showToast(`已按「${plan.label}」创建独立行程，可直接微调与核对`);
+      switchView("mypack");
+    });
+
+    document.getElementById("decUpgradeRoadmap")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-apply-upgrade-idx]");
+      if (!btn || !state.lastUpgradeRoadmap) return;
+      const opt = state.lastUpgradeRoadmap.selected[Number(btn.dataset.applyUpgradeIdx)];
+      const pack = getActivePack();
+      if (!opt || !pack) return;
+      const idx = pack.items.findIndex((i) => i.id === opt.itemId);
+      if (idx < 0) return;
+      const newItem = PL.makePackItemFromGear({
+        catalogGear: opt.replacement.catalogGear || null,
+        personalGear: opt.replacement.personalGear || null,
+        status: opt.replacement.type === "personal" ? "ready" : "wishlist",
+        carryType: pack.items[idx].carryType
+      });
+      pack.items[idx] = { ...newItem, id: pack.items[idx].id };
+      saveState();
+      updateStaticCountsAndBadges();
+      renderTripUpgradeRoadmap();
+      showToast(`已将「${opt.currentName}」替换为「${opt.replacement.name}」（减重 ${opt.savedGrams}g）`);
+    });
+
+    document.getElementById("haitaoPresetGear")?.addEventListener("change", (e) => {
+      const g = findCatalogGearById(e.target.value);
+      if (!g) return;
+      document.getElementById("haitaoDomesticPrice").value = g.referencePrice ?? 0;
+      renderHaitaoCalculator();
+    });
+    document.getElementById("haitaoCurrency")?.addEventListener("change", (e) => {
+      const preset = DEC?.DEFAULT_RATES?.[e.target.value];
+      if (preset) {
+        document.getElementById("haitaoRate").value = preset.rateToCny;
+      }
+      renderHaitaoCalculator();
+    });
+    ["haitaoForeignPrice", "haitaoRate", "haitaoShipForeign", "haitaoForwarding", "haitaoTaxPct", "haitaoDomesticPrice"].forEach((id) => {
+      document.getElementById(id)?.addEventListener("input", renderHaitaoCalculator);
+    });
+    ["moCategorySel", "moBudgetCap", "moWeight", "moValue", "moProt", "moDur"].forEach((id) => {
+      document.getElementById(id)?.addEventListener("input", renderMultiObjectiveTuner);
+      document.getElementById(id)?.addEventListener("change", renderMultiObjectiveTuner);
+    });
+
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         document.querySelectorAll(".modal-backdrop:not(.hidden)").forEach((m) => closeModal(m.id));
@@ -3518,6 +3794,11 @@
   // ---------- Init ----------
   function init() {
     populateBrandFilter();
+    const haitaoSel = document.getElementById("haitaoPresetGear");
+    if (haitaoSel) {
+      haitaoSel.innerHTML = `<option value="">快捷代入公共装备国内参考价...</option>` +
+        catalogGears.map((g) => `<option value="${g.id}">${escapeHTML(g.brand.split(" ")[0])} · ${escapeHTML(g.name)} (${formatPrice(g.referencePrice)})</option>`).join("");
+    }
     bindEvents();
     updateStaticCountsAndBadges();
     renderCatalog();

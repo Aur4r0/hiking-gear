@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#000000" />
   <title>山径装备志 · TrailGear — 智能户外装备管理与徒步配装决策</title>
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css?v=0.4.2" />
+  <link rel="stylesheet" href="styles.css?v=0.5.0" />
 </head>
 <body>
   <!-- Top Navigation -->
@@ -25,6 +25,7 @@
         <button class="nav-tab" data-view="trails">线路清单 <span class="badge" id="navTrailsCount">3</span></button>
         <button class="nav-tab" data-view="mygear">我的装备 <span class="badge" id="navPersonalCount">0</span></button>
         <button class="nav-tab" data-view="mypack">我的行程 <span class="badge badge-accent" id="navPackCount">0</span></button>
+        <button class="nav-tab" data-view="decision">购买决策</button>
       </nav>
 
       <div class="topbar-actions">
@@ -438,6 +439,114 @@
       <!-- Pack Items Table/List -->
       <div class="pack-table-wrap" id="packTableWrap"></div>
     </section>
+
+    <!-- ==================== VIEW 5: PURCHASE DECISION STUDIO (v0.5) ==================== -->
+    <section class="view-section" id="view-decision">
+      <div class="section-head">
+        <div>
+          <h2>装备购买决策工作台</h2>
+          <p class="section-sub">预算约束下的多方案整包对比、当前行程减重升级路线图、海淘到手成本核算与多目标自定义权重选装。</p>
+        </div>
+      </div>
+
+      <!-- Module 1: Budget-Constrained 3-Plan Loadout Comparison -->
+      <section class="decision-card" aria-label="多方案整包对比">
+        <div class="decision-head">
+          <div>
+            <span class="eyebrow" style="margin-bottom:4px;">BUDGET OPTIMIZER · 已有装备优先复用</span>
+            <h3>预算约束 · 三套配装方案横向对比</h3>
+          </div>
+          <div class="decision-controls">
+            <select id="decLodgingSel" aria-label="出行住宿方式">
+              <option value="camp" selected>自背露营（含帐篷/睡袋/防潮垫）</option>
+              <option value="inn">轻装客栈 / 民宿</option>
+            </select>
+            <label class="dec-inline-input">
+              <span>新增预算上限 (¥)</span>
+              <input type="number" id="decBudgetCapInput" min="0" max="50000" step="200" value="6000" />
+            </label>
+          </div>
+        </div>
+        <div class="plan-cards-grid" id="decPlanCards"></div>
+      </section>
+
+      <!-- Module 2: Current Trip Upgrade Roadmap + Module 3: Haitao Calculator (2-col) -->
+      <div class="decision-two-col">
+        <section class="decision-card" aria-label="当前行程减重升级路线图">
+          <div class="decision-head">
+            <div>
+              <span class="eyebrow" style="margin-bottom:4px;">WEIGHT-SAVINGS ROADMAP</span>
+              <h3>当前行程 · 减重升级优化</h3>
+            </div>
+            <label class="dec-inline-input">
+              <span>升级预算 (¥)</span>
+              <input type="number" id="decUpgradeBudgetInput" min="0" max="30000" step="100" value="2000" />
+            </label>
+          </div>
+          <div id="decUpgradeRoadmap"></div>
+        </section>
+
+        <section class="decision-card" aria-label="海淘到手成本计算器">
+          <div class="decision-head">
+            <div>
+              <span class="eyebrow" style="margin-bottom:4px;">CROSS-BORDER LANDED COST</span>
+              <h3>海淘到手成本计算器</h3>
+            </div>
+            <select id="haitaoPresetGear" aria-label="快捷代入参考价">
+              <option value="">快捷代入公共装备国内参考价...</option>
+            </select>
+          </div>
+          <div class="haitao-form-grid">
+            <label>币种
+              <select id="haitaoCurrency">
+                <option value="JPY" selected>日元 (JPY)</option>
+                <option value="USD">美元 (USD)</option>
+                <option value="EUR">欧元 (EUR)</option>
+                <option value="GBP">英镑 (GBP)</option>
+              </select>
+            </label>
+            <label>海外原价（外币）<input type="number" id="haitaoForeignPrice" min="0" step="10" value="27500" /></label>
+            <label>参考汇率（可微调）<input type="number" id="haitaoRate" min="0.001" step="0.001" value="0.048" /></label>
+            <label>海外境内运费（外币）<input type="number" id="haitaoShipForeign" min="0" step="1" value="0" /></label>
+            <label>国际转运运费 (¥)<input type="number" id="haitaoForwarding" min="0" step="10" value="80" /></label>
+            <label>预估综合税率 (%)<input type="number" id="haitaoTaxPct" min="0" max="100" step="1" value="13" /></label>
+            <label style="grid-column:1/-1;">国内参考价 (¥，用于差价对比)<input type="number" id="haitaoDomesticPrice" min="0" step="10" value="1680" /></label>
+          </div>
+          <div class="haitao-result-box" id="haitaoResultBox"></div>
+        </section>
+      </div>
+
+      <!-- Module 4: Multi-Objective Custom Weight Tuner -->
+      <section class="decision-card" aria-label="多目标自定义权重选装器">
+        <div class="decision-head">
+          <div>
+            <span class="eyebrow" style="margin-bottom:4px;">MULTI-OBJECTIVE RANKING</span>
+            <h3>多目标自定义权重选装</h3>
+          </div>
+          <div class="decision-controls">
+            <select id="moCategorySel" aria-label="品类">
+              <option value="shell" selected>冲锋衣</option>
+              <option value="all">全部装备</option>
+              <option value="insulation">保暖层</option>
+              <option value="pack">登山包</option>
+              <option value="sleep">睡眠/庇护</option>
+              <option value="accessories">配件/炉具</option>
+            </select>
+            <label class="dec-inline-input">
+              <span>单件预算上限 (¥)</span>
+              <input type="number" id="moBudgetCap" min="0" max="10000" step="100" placeholder="不限" />
+            </label>
+          </div>
+        </div>
+        <div class="mo-sliders-grid">
+          <label>轻量化权重 <strong class="num" id="moValWeight">35</strong><input type="range" id="moWeight" min="0" max="100" value="35" /></label>
+          <label>性价比权重 <strong class="num" id="moValValue">25</strong><input type="range" id="moValue" min="0" max="100" value="25" /></label>
+          <label>防护性能权重 <strong class="num" id="moValProt">25</strong><input type="range" id="moProt" min="0" max="100" value="25" /></label>
+          <label>耐用耐磨权重 <strong class="num" id="moValDur">15</strong><input type="range" id="moDur" min="0" max="100" value="15" /></label>
+        </div>
+        <div class="mo-results-grid" id="moResultsGrid"></div>
+      </section>
+    </section>
   </main>
 
   <!-- Floating Compare Tray -->
@@ -731,27 +840,28 @@
   <!-- Footer -->
   <footer class="footer">
     <div class="container footer-inner">
-      <p><strong>山径装备志 · v0.4</strong> — 零构建纯前端 PWA 离线应用，支持场景化推荐、个人装备资产库、GPX 轨迹导入、多人装备分摊与动态行程配重。</p>
-      <p class="footer-note">免责提示：装备参考参数与编辑评价已明确区分来源，选购请以品牌官方最新参数为准；装备准备进度不代表户外安全保证，请结合实时天气与个人体能谨慎出行。</p>
+      <p><strong>山径装备志 · v0.5</strong> — 零构建纯前端 PWA 离线应用，覆盖装备数据标准化、个人资产库、3D 实景沙盘、动态配重与多目标购买决策。</p>
+      <p class="footer-note">免责提示：装备参考参数与海淘汇率仅为决策参考，选购请以品牌官方最新参数为准；装备准备进度不代表户外安全保证，请结合实时天气与个人体能谨慎出行。</p>
     </div>
   </footer>
 
-  <script src="js/validation.js?v=0.4.0"></script>
-  <script src="js/weight.js?v=0.4.0"></script>
-  <script src="js/storage.js?v=0.4.0"></script>
-  <script src="js/migration.js?v=0.4.0"></script>
-  <script src="js/personal-gear.js?v=0.4.0"></script>
-  <script src="js/packing-list.js?v=0.4.0"></script>
-  <script src="js/requirements.js?v=0.4.0"></script>
-  <script src="js/compare.js?v=0.4.0"></script>
-  <script src="js/export.js?v=0.4.0"></script>
-  <script src="js/recommendation.js?v=0.4.0"></script>
-  <script src="js/shared-gear.js?v=0.4.0"></script>
-  <script src="js/gpx.js?v=0.4.0"></script>
-  <script src="data.js?v=0.4.0"></script>
-  <script src="brand-logos.js?v=0.4.0"></script>
-  <script src="webgl-core.js?v=0.4.0"></script>
-  <script src="3d-scenes.js?v=0.4.0"></script>
-  <script src="app.js?v=0.4.0"></script>
+  <script src="js/validation.js?v=0.5.0"></script>
+  <script src="js/weight.js?v=0.5.0"></script>
+  <script src="js/storage.js?v=0.5.0"></script>
+  <script src="js/migration.js?v=0.5.0"></script>
+  <script src="js/personal-gear.js?v=0.5.0"></script>
+  <script src="js/packing-list.js?v=0.5.0"></script>
+  <script src="js/requirements.js?v=0.5.0"></script>
+  <script src="js/compare.js?v=0.5.0"></script>
+  <script src="js/export.js?v=0.5.0"></script>
+  <script src="js/recommendation.js?v=0.5.0"></script>
+  <script src="js/shared-gear.js?v=0.5.0"></script>
+  <script src="js/gpx.js?v=0.5.0"></script>
+  <script src="js/decision.js?v=0.5.0"></script>
+  <script src="data.js?v=0.5.0"></script>
+  <script src="brand-logos.js?v=0.5.0"></script>
+  <script src="webgl-core.js?v=0.5.0"></script>
+  <script src="3d-scenes.js?v=0.5.0"></script>
+  <script src="app.js?v=0.5.0"></script>
 </body>
 </html>

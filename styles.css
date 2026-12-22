@@ -2076,6 +2076,184 @@ textarea:focus-visible {
 .footer-inner p { margin: 0 0 6px; }
 .footer-note { font-size: 12px; color: var(--ink-muted); }
 
+/* ---------- v0.5: Purchase Decision Studio ---------- */
+.decision-card {
+  background: var(--canvas);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 26px;
+  margin-bottom: 20px;
+}
+.decision-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.decision-head h3 {
+  margin: 0;
+  font-size: 22px;
+  letter-spacing: -0.02em;
+}
+.decision-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.decision-controls select,
+.haitao-form-grid select,
+#haitaoPresetGear {
+  height: 38px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  padding: 0 14px;
+  font-size: 13.5px;
+  background: var(--canvas);
+}
+.dec-inline-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+.dec-inline-input input {
+  width: 112px;
+  height: 38px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  padding: 0 14px;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--canvas);
+}
+.plan-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+}
+.plan-card {
+  background: var(--surface-parchment);
+  border: 1px solid var(--divider-soft);
+  border-radius: var(--radius-lg);
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.plan-card.plan-featured {
+  background: var(--canvas);
+  border: 2px solid var(--primary-focus);
+}
+.plan-kpis {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  background: var(--canvas);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+}
+.plan-card.plan-featured .plan-kpis {
+  background: var(--surface-parchment);
+}
+.plan-item-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  flex: 1;
+}
+.plan-item-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--divider-soft);
+}
+.decision-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+.haitao-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.haitao-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.haitao-form-grid input {
+  height: 38px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0 10px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.haitao-result-box {
+  background: var(--surface-parchment);
+  border-radius: var(--radius-md);
+  padding: 16px;
+}
+.mo-sliders-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  background: var(--surface-parchment);
+  border-radius: var(--radius-md);
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.mo-sliders-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink-secondary);
+}
+.mo-sliders-grid input[type="range"] {
+  accent-color: var(--primary);
+}
+.mo-results-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+.mo-rank-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  background: var(--canvas);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+}
+.mo-rank-card:hover { border-color: var(--primary); }
+.upgrade-row {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  background: var(--surface-parchment);
+}
+
 /* ---------- Print Stylesheet ---------- */
 @media print {
   .topbar, .hero, .pack-head-actions, .pack-switcher-bar, .studio-3d-card,
@@ -2099,6 +2277,9 @@ textarea:focus-visible {
 }
 
 @media (max-width: 834px) {
+  .plan-cards-grid,
+  .decision-two-col,
+  .mo-sliders-grid,
   .showcase-grid,
   .studio-3d-body,
   .finder-cards {
