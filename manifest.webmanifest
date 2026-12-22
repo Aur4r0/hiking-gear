@@ -4,8 +4,8 @@
   "description": "面向徒步场景的离线智能户外装备管理与配装决策工具",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#f6f5f0",
-  "theme_color": "#1e3a2f",
+  "background_color": "#f5f5f7",
+  "theme_color": "#000000",
   "lang": "zh-CN",
   "icons": [
     {

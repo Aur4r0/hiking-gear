@@ -481,80 +481,57 @@
             ? ` (${V.WEIGHT_BASIS_LABELS[g.weight.basis] || g.weight.basis})`
             : "";
 
+        const ev = evalMap.get(g.id);
+        const scoreMeta = ev
+          ? ev.disqualifiedReason
+            ? `<span class="card-score-warn" title="${escapeHTML(ev.disqualifiedReason)}">⚠ 未达安全门槛</span>`
+            : ev.score !== null
+            ? `<span class="card-score-pill num">${ev.score} 分</span>`
+            : ""
+          : "";
+
         return `
           <article class="gear-card">
-            <div class="gear-card-media" data-action="detail" data-id="${g.id}" title="点击查看参数来源与详情">
+            <div class="gear-card-media" data-action="detail" data-id="${g.id}" title="点击查看完整参数、来源与评分依据">
               ${gearPhotoHTML(g, "card")}
-              <span class="gear-media-weight num">${formatWeight(g.weight?.value)}${escapeHTML(basisLabel)}</span>
-              ${
-                trust.level === "unverified"
-                  ? `<span class="gear-media-rating trust-unverified">⚠ 待核实</span>`
-                  : g.rating
-                  ? `<span class="gear-media-rating num">★ ${g.rating.toFixed(1)}</span>`
-                  : ""
-              }
-            </div>
-
-            <div class="gear-card-top">
-              <div>
-                <div class="gear-brand-row">
-                  ${brandLogo(g.brand, "sm")}
-                  <span class="gear-brand">${escapeHTML(g.brand)}</span>
-                  <span class="tag-cat">${escapeHTML(getCategoryLabel(g.category))}</span>
-                  ${ownedN > 0 ? `<span class="tag-owned">已拥有${ownedN > 1 ? ` ×${ownedN}` : ""}</span>` : ""}
-                </div>
-                <h3 class="gear-name" data-action="detail" data-id="${g.id}">${escapeHTML(g.name)}</h3>
-              </div>
-              <button class="compare-toggle ${compared ? "selected" : ""}" data-action="compare" data-id="${g.id}">
+              <button class="compare-toggle card-compare-float ${compared ? "selected" : ""}" data-action="compare" data-id="${g.id}" onclick="event.stopPropagation()">
                 ${compared ? "✓ 已选对比" : "+ 对比"}
               </button>
+              ${ownedN > 0 ? `<span class="card-owned-float">已拥有${ownedN > 1 ? ` ×${ownedN}` : ""}</span>` : ""}
             </div>
 
-            <div class="gear-specs">
-              <div class="spec-cell">
-                <span class="spec-label">参考价</span>
-                <span class="spec-val">${formatPrice(g.referencePrice)}</span>
+            <div class="gear-card-body">
+              <div class="gear-brand-row">
+                ${brandLogo(g.brand, "xs")}
+                <span class="gear-brand">${escapeHTML(g.brand)}</span>
+                ${scoreMeta}
+                ${trust.level === "unverified" ? `<span class="card-score-warn">待核实</span>` : ""}
               </div>
-              <div class="spec-cell">
-                <span class="spec-label">重量 (${escapeHTML(V.WEIGHT_BASIS_LABELS[g.weight?.basis] || "单件")})</span>
-                <span class="spec-val">${formatWeight(g.weight?.value)}</span>
+
+              <h3 class="gear-name" data-action="detail" data-id="${g.id}">${escapeHTML(g.name)}</h3>
+
+              <div class="gear-meta-line num">
+                <span>${formatWeight(g.weight?.value)}${escapeHTML(basisLabel)}</span>
+                <span class="meta-dot">·</span>
+                <span>${escapeHTML(g.membrane || getCategoryLabel(g.category))}</span>
               </div>
-              <div class="spec-cell">
-                <span class="spec-label">参数可信度</span>
-                <span class="spec-val" style="font-size:12px;">${escapeHTML(trust.label)}</span>
-              </div>
-            </div>
 
-            <div class="gear-membrane">${escapeHTML(g.membrane || "标准参数")}</div>
-
-            ${(() => {
-              const ev = evalMap.get(g.id);
-              if (!ev) return "";
-              if (ev.disqualifiedReason) {
-                return `<div class="scenario-score-strip disqualified"><span>⚠ ${escapeHTML(ev.disqualifiedReason)}</span></div>`;
-              }
-              if (ev.score === null) {
-                return `<div class="scenario-score-strip"><span>暂无法综合评分（数据完整度 ${ev.completenessPct}%）</span></div>`;
-              }
-              return `<div class="scenario-score-strip"><span><strong>${escapeHTML(REC.SCENARIOS[state.scenarioId]?.label || "场景")}匹配 ${ev.score} 分</strong> · ${escapeHTML(ev.reasons[0] || "")}</span><small class="num">${ev.completenessPct}%完整</small></div>`;
-            })()}
-
-            <p class="gear-summary">${escapeHTML(g.evaluation?.summary || g.summary || "")}</p>
-
-            <div class="gear-tags">
-              ${(g.scenarios || []).map((s) => `<span class="scenario-tag">${escapeHTML(s)}</span>`).join("")}
+              <p class="gear-summary">${escapeHTML(g.evaluation?.summary || g.summary || "")}</p>
             </div>
 
             <div class="gear-card-footer">
-              <div class="gear-footer-left">
-                <button class="btn btn-ghost btn-xs" data-action="detail" data-id="${g.id}">参数与来源</button>
-                <button class="btn btn-outline btn-xs" data-action="add-personal" data-id="${g.id}">
-                  ${ownedN > 0 ? "+ 再录一件" : "+ 收入我的装备"}
+              <div class="gear-price-block">
+                <strong class="gear-price-val num">${formatPrice(g.referencePrice)}</strong>
+                <button class="card-detail-link" data-action="detail" data-id="${g.id}">参数与来源 ›</button>
+              </div>
+              <div class="gear-footer-actions">
+                <button class="btn btn-ghost btn-xs" data-action="add-personal" data-id="${g.id}" title="录入到我的装备库">
+                  ${ownedN > 0 ? "+ 再录" : "收入装备"}
+                </button>
+                <button class="btn btn-xs ${inPack ? "btn-in-pack" : "btn-primary"}" data-action="add-pack" data-id="${g.id}">
+                  ${inPack ? "✓ 已在行程" : "+ 加入行程"}
                 </button>
               </div>
-              <button class="btn btn-xs ${inPack ? "btn-in-pack" : "btn-primary"}" data-action="add-pack" data-id="${g.id}">
-                ${inPack ? "✓ 已在行程" : "+ 加入行程"}
-              </button>
             </div>
           </article>
         `;

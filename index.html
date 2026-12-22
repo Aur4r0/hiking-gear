@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#1e3a2f" />
+  <meta name="theme-color" content="#000000" />
   <title>山径装备志 · TrailGear — 智能户外装备管理与徒步配装决策</title>
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css?v=0.4.0" />
+  <link rel="stylesheet" href="styles.css?v=0.4.2" />
 </head>
 <body>
   <!-- Top Navigation -->
@@ -33,35 +33,76 @@
     </div>
   </header>
 
-  <!-- Hero Banner (Compact & Editorial) -->
+  <!-- Hero Banner (Apple Keynote Gallery Pedestal) -->
   <section class="hero" id="heroSection">
     <div class="container hero-inner">
       <div class="hero-copy">
-        <div class="eyebrow">不是搬运参数表 · 而是「哪条线该带什么」</div>
-        <h1>挑对一件装备，少背两斤弯路</h1>
+        <div class="eyebrow">山径装备志 · TrailGear v0.4</div>
+        <h1>挑对一件装备，<br />少背两斤弯路。</h1>
         <p class="hero-desc">
-          收录主流户外品牌核心装备的<strong>真实上山体感、横向参数对比</strong>与<strong>经典线路实战清单</strong>。支持多行程背包管理、基础/穿戴/消耗品精准计重，并一键导出小红书/知乎长图与 Markdown。
+          面向徒步场景的智能装备管理与配装决策工具。标准化实测参数、个人装备资产库、3D 地形沙盘与动态负重引擎，离线可用。
         </p>
         <div class="hero-cta">
-          <button class="btn btn-primary" id="openShellFinderBtn">✦ 30 秒帮我挑冲锋衣</button>
-          <button class="btn btn-outline" data-jump="catalog">浏览 10 款实测冲锋衣</button>
-          <button class="btn btn-ghost" data-jump="trails">看经典线路怎么配</button>
+          <button class="btn btn-primary btn-hero" id="openShellFinderBtn">30 秒帮我挑冲锋衣</button>
+          <button class="btn btn-outline btn-hero" data-jump="trails">探索 3D 线路沙盘</button>
+          <button class="btn-text-link" data-jump="catalog">浏览全部装备 ›</button>
         </div>
       </div>
 
       <div class="hero-stats" aria-label="站点概览">
         <div class="stat-card">
           <span class="stat-num"><span id="heroShellCount">10</span><small>款</small></span>
-          <span class="stat-label">首期深评冲锋衣</span>
+          <span class="stat-label">深评硬壳冲锋衣</span>
         </div>
         <div class="stat-card">
           <span class="stat-num"><span id="heroTrailCount">3</span><small>条</small></span>
-          <span class="stat-label">实测线路清单</span>
+          <span class="stat-label">3D 实景经典线路</span>
         </div>
         <div class="stat-card">
           <span class="stat-num">100<small>%</small></span>
-          <span class="stat-label">本地隐私存储 · 零后端</span>
+          <span class="stat-label">PWA 离线 · 本地隐私</span>
         </div>
+      </div>
+    </div>
+
+    <!-- Alternating Full-Bleed Dark Flagship Gallery Band (per DESIGN.md) -->
+    <div class="showcase-band">
+      <div class="container showcase-grid">
+        <article class="showcase-tile" data-action="detail" data-id="arc-beta-lt">
+          <div class="showcase-copy">
+            <span class="showcase-kicker">硬壳标杆</span>
+            <h3>Arc'teryx Beta LT</h3>
+            <p>395 g · GORE-TEX 3L · 高海拔全天候防护</p>
+            <span class="showcase-link">了解参数与来源 ›</span>
+          </div>
+          <div class="showcase-media">
+            <img src="assets/gears/arc-beta-lt.jpg" alt="Arc'teryx Beta Lightweight Jacket" />
+          </div>
+        </article>
+
+        <article class="showcase-tile" data-action="detail" data-id="bigagnes-copper-spur-ul2">
+          <div class="showcase-copy">
+            <span class="showcase-kicker">超轻庇护</span>
+            <h3>Copper Spur UL2</h3>
+            <p>1.42 kg · 双门全自立 · 轻量化露营首选</p>
+            <span class="showcase-link">了解参数与来源 ›</span>
+          </div>
+          <div class="showcase-media">
+            <img src="assets/gears/bigagnes-copper-spur-ul2.jpg" alt="Big Agnes Copper Spur HV UL2" />
+          </div>
+        </article>
+
+        <article class="showcase-tile" data-action="detail" data-id="osprey-talon-33">
+          <div class="showcase-copy">
+            <span class="showcase-kicker">黄金背负</span>
+            <h3>Osprey Talon 33L</h3>
+            <p>1.10 kg · AirScape 贴合背负 · 轻重装通吃</p>
+            <span class="showcase-link">了解参数与来源 ›</span>
+          </div>
+          <div class="showcase-media">
+            <img src="assets/gears/osprey-talon-33.jpg" alt="Osprey Talon 33L" />
+          </div>
+        </article>
       </div>
     </div>
   </section>
