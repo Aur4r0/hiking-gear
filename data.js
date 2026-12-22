@@ -693,3 +693,277 @@ window.OUTDOOR_DATA = {
     }
   ]
 };
+
+/**
+ * TrailGear v0.3 — Standardized Catalog Schema Enrichment (FR-01 / FR-02)
+ * Adds unified weight basis, structured category specs, data sources,
+ * verification timestamps, and clear separation between official specs and editorial evaluation.
+ */
+(function enrichCatalogToV03() {
+  const V03_META = {
+    "arc-beta-lt": {
+      brandEn: "Arc'teryx",
+      brandZh: "始祖鸟",
+      modelYear: 2024,
+      verifiedAt: "2026-12-22",
+      weight: { value: 395, unit: "g", basis: "single", size: "M", includesPackaging: false, sourceType: "official" },
+      specs: { membraneTech: "GORE-TEX 3L", layers: 3, denier: "40D (N40p)", waterproofMm: 28000, breathabilityNote: "高（带腋下拉链）", pitZips: true, helmetCompatible: true, harnessPackCompatible: true, hoodAdjust: true },
+      sources: [
+        { type: "official", name: "Arc'teryx 官方规格页", url: "https://arcteryx.com", checkedAt: "2026-12-22", fields: ["weight", "membraneTech", "denier"], note: "重量为男款 M 码官方参考值" },
+        { type: "editorial", name: "山径装备志编辑整理", url: null, checkedAt: "2026-12-22", fields: ["referencePrice", "evaluation"], note: "参考价为国内专柜/市场估算，非实时售价" }
+      ]
+    },
+    "montbell-storm-cruiser": {
+      brandEn: "Montbell",
+      brandZh: null,
+      modelYear: 2025,
+      verifiedAt: "2026-12-22",
+      weight: { value: 254, unit: "g", basis: "single", size: "M", includesPackaging: false, sourceType: "official" },
+      specs: { membraneTech: "GORE-TEX 3L C-KNIT", layers: 3, denier: "20D Ballistic", waterproofMm: 50000, breathabilityNote: "极高（C-KNIT 针织内衬）", pitZips: false, helmetCompatible: false, harnessPackCompatible: true, hoodAdjust: true },
+      sources: [
+        { type: "official", name: "Montbell 官网参数", url: "https://www.montbell.com", checkedAt: "2026-12-22", fields: ["weight", "membraneTech", "waterproofMm"], note: "旧款 GTX C-KNIT 经典规格，新款已切换 Super Dry-Tech，选购请注意年份版本" },
+        { type: "editorial", name: "山径装备志编辑整理", url: null, checkedAt: "2026-12-22", fields: ["referencePrice", "evaluation"], note: "价格为日代/国内参考区间" }
+      ]
+    },
+    "patagonia-torrentshell-3l": {
+      brandEn: "Patagonia",
+      brandZh: "巴塔哥尼亚",
+      modelYear: 2025,
+      verifiedAt: "2026-12-22",
+      weight: { value: 400, unit: "g", basis: "single", size: "M", includesPackaging: false, sourceType: "official" },
+      specs: { membraneTech: "H2No 3L", layers: 3, denier: "50D 再生尼龙", waterproofMm: 20000, breathabilityNote: "中高（双向腋下拉链）", pitZips: true, helmetCompatible: false, harnessPackCompatible: true, hoodAdjust: true },
+      sources: [
+        { type: "official", name: "Patagonia 官方产品页", url: "https://www.patagonia.com", checkedAt: "2026-12-22", fields: ["weight", "membraneTech", "denier"], note: "男款 M 码参考重量" },
+        { type: "editorial", name: "山径装备志编辑整理", url: null, checkedAt: "2026-12-22", fields: ["referencePrice", "evaluation"], note: "编辑综合选购意见" }
+      ]
+    },
+    "kailas-mont-x": {
+      brandEn: "KAILAS",
+      brandZh: "凯乐石",
+      modelYear: 2025,
+      verifiedAt: "2026-12-22",
+      weight: { value: 475, unit: "g", basis: "single", size: "L", includesPackaging: false, sourceType: "official" },
+      specs: { membraneTech: "GORE-TEX 3L", layers: 3, denier: "75D", waterproofMm: 28000, breathabilityNote: "中（腋下拉链）", pitZips: true, helmetCompatible: true, harnessPackCompatible: true, hoodAdjust: true },
+      sources: [
+        { type: "official", name: "KAILAS 官方产品页", url: "https://www.kailasgear.com", checkedAt: "2026-12-22", fields: ["weight", "membraneTech", "denier"], note: "L 码参考重量" },
+        { type: "editorial", name: "山径装备志编辑整理", url: null, checkedAt: "2026-12-22", fields: ["referencePrice", "evaluation"], note: "编辑综合选购意见" }
+      ]
+    },
+    "marmot-precip-eco": {
+      brandEn: "Marmot",
+      brandZh: "土拨鼠",
+      modelYear: 2024,
+      verifiedAt: "2026-12-22",
+      weight: { value: 286, unit: "g", basis: "single", size: "M", includesPackaging: false, sourceType: "official" },
+      specs: { membraneTech: "NanoPro 2.5L", layers: 2.5, denier: "30D 再生尼龙", waterproofMm: 10000, breathabilityNote: "中（腋下拉链）", pitZips: true, helmetCompatible: false, harnessPackCompatible: true, hoodAdjust: true },
+      sources: [
+        { type: "official", name: "Marmot 官方规格", url: "https://www.marmot.com", checkedAt: "2026-12-22", fields: ["weight", "membraneTech", "waterproofMm"], note: "M 码参考重量" },
+        { type: "editorial", name: "山径装备志编辑整理", url: null, checkedAt: "2026-12-22", fields: ["referencePrice", "evaluation"], note: "编辑综合选购意见" }
+      ]
+    },
+    "decathlon-mh500": {
+      brandEn: "Decathlon",
+      brandZh: "迪卡侬",
+      modelYear: 2025,
+      verifiedAt: "2026-12-22",
+      weight: { value: 545, unit: "g", basis: "single", size: "L", includesPackaging: false, sourceType: "official" },
+      specs: { membraneTech: "Quechua 3L 防水膜", layers: 3, denier: null, waterproofMm: 25000, breathabilityNote: "中（RET=6，带腋下拉链）", pitZips: true, helmetCompatible: false, harnessPackCompatible: true, hoodAdjust: true },
+      sources: [
+        { type: "official", name: "迪卡侬官方商品页", url: "https://www.decathlon.com", checkedAt: "2026-12-22", fields: ["weight", "waterproofMm", "referencePrice"], note: "L 码参考重量，面料旦数官方未公布" },
+        { type: "editorial", name: "山径装备志编辑整理", url: null, checkedAt: "2026-12-22", fields: ["evaluation"], note: "编辑综合选购意见" }
+      ]
+    },
+    "mammut-convey-tour": {
+      brandEn: "Mammut",
+      brandZh: "猛犸象",
+      modelYear: 2025,
+      verifiedAt: "2026-12-22",
+      weight: { value: 336, unit: "g", basis: "single", size: "M", includesPackaging: false, sourceType: "official" },
+      specs: { membraneTech: "GORE-TEX 2.5L Paclite", layers: 2.5, denier: "50D", waterproofMm: 28000, breathabilityNote: "中高（腋下拉链）", pitZips: true, helmetCompatible: false, harnessPackCompatible: true, hoodAdjust: true },
+      sources: [
+        { type: "official", name: "Mammut 官方产品页", url: "https://www.mammut.com", checkedAt: "2026-12-22", fields: ["weight", "membraneTech", "waterproofMm"], note: "男款 M 码参考重量" },
+        { type: "editorial", name: "山径装备志编辑整理", url: null, checkedAt: "2026-12-22", fields: ["referencePrice", "evaluation"], note: "编辑综合选购意见" }
+      ]
+    },
+    "rab-firewall": {
+      brandEn: "Rab",
+      brandZh: null,
+      modelYear: 2025,
+      verifiedAt: "2026-12-22",
+      weight: { value: 488, unit: "g", basis: "single", size: "M", includesPackaging: false, sourceType: "official" },
+      specs: { membraneTech: "Pertex Shield 3L", layers: 3, denier: "30D 微弹尼龙", waterproofMm: 20000, breathabilityNote: "极高（动态透气 + 腋下拉链）", pitZips: true, helmetCompatible: true, harnessPackCompatible: true, hoodAdjust: true },
+      sources: [
+        { type: "official", name: "Rab 官方规格", url: "https://rab.equipment", checkedAt: "2026-12-22", fields: ["weight", "membraneTech", "waterproofMm"], note: "M 码参考重量" },
+        { type: "editorial", name: "山径装备志编辑整理", url: null, checkedAt: "2026-12-22", fields: ["referencePrice", "evaluation"], note: "编辑综合选购意见" }
+      ]
+    },
+    "norrona-falketind-gtx": {
+      brandEn: "Norrøna",
+      brandZh: "老人头",
+      modelYear: 2025,
+      verifiedAt: "2026-12-22",
+      weight: { value: 416, unit: "g", basis: "single", size: "L", includesPackaging: false, sourceType: "official" },
+      specs: { membraneTech: "GORE-TEX 3L", layers: 3, denier: "30D 再生尼龙", waterproofMm: 28000, breathabilityNote: "高（超长腋下拉链）", pitZips: true, helmetCompatible: true, harnessPackCompatible: true, hoodAdjust: true },
+      sources: [
+        { type: "official", name: "Norrøna 官方产品页", url: "https://www.norrona.com", checkedAt: "2026-12-22", fields: ["weight", "membraneTech", "denier"], note: "L 码参考重量" },
+        { type: "editorial", name: "山径装备志编辑整理", url: null, checkedAt: "2026-12-22", fields: ["referencePrice", "evaluation"], note: "编辑综合选购意见" }
+      ]
+    },
+    "tnf-summit-futurelight": {
+      brandEn: "The North Face",
+      brandZh: "北面巅峰",
+      modelYear: 2025,
+      verifiedAt: "2026-12-22",
+      weight: { value: 224, unit: "g", basis: "single", size: "M", includesPackaging: false, sourceType: "official" },
+      specs: { membraneTech: "FUTURELIGHT 3L", layers: 3, denier: "7D×15D", waterproofMm: 20000, breathabilityNote: "极高（纳米纺丝主动透气）", pitZips: false, helmetCompatible: true, harnessPackCompatible: true, hoodAdjust: true },
+      sources: [
+        { type: "official", name: "The North Face 官方规格", url: "https://www.thenorthface.com", checkedAt: "2026-12-22", fields: ["weight", "membraneTech", "denier"], note: "M 码参考重量" },
+        { type: "editorial", name: "山径装备志编辑整理", url: null, checkedAt: "2026-12-22", fields: ["referencePrice", "evaluation"], note: "编辑综合选购意见" }
+      ]
+    },
+    "patagonia-r1-air": {
+      brandEn: "Patagonia",
+      brandZh: "巴塔哥尼亚",
+      modelYear: 2025,
+      verifiedAt: "2026-12-22",
+      weight: { value: 366, unit: "g", basis: "single", size: "M", includesPackaging: false, sourceType: "official" },
+      specs: { insulationType: "中空锯齿抓绒（100% 再生聚酯）", fillPower: null, windproof: false, activityType: "动态行进保暖" },
+      sources: [
+        { type: "official", name: "Patagonia 官方产品页", url: "https://www.patagonia.com", checkedAt: "2026-12-22", fields: ["weight", "insulationType"], note: "Full-Zip Hoody M 码参考重量" },
+        { type: "editorial", name: "山径装备志编辑整理", url: null, checkedAt: "2026-12-22", fields: ["referencePrice", "evaluation"], note: "编辑综合选购意见" }
+      ]
+    },
+    "montbell-plasma-1000": {
+      brandEn: "Montbell",
+      brandZh: null,
+      modelYear: 2025,
+      verifiedAt: "2026-12-22",
+      weight: { value: 188, unit: "g", basis: "single", size: "M", includesPackaging: false, sourceType: "official" },
+      specs: { insulationType: "800FP EX 鹅绒", fillPower: 800, faceDenier: "10D Ballistic 尼龙", activityType: "营地静态保暖" },
+      sources: [
+        { type: "official", name: "Montbell 官方产品页", url: "https://www.montbell.com", checkedAt: "2026-12-22", fields: ["weight", "fillPower", "faceDenier"], note: "M 码参考重量" },
+        { type: "editorial", name: "山径装备志编辑整理", url: null, checkedAt: "2026-12-22", fields: ["referencePrice", "evaluation"], note: "编辑综合选购意见" }
+      ]
+    },
+    "osprey-talon-33": {
+      brandEn: "Osprey",
+      brandZh: "小鹰",
+      modelYear: 2024,
+      verifiedAt: "2026-12-22",
+      weight: { value: 1100, unit: "g", basis: "single", size: "S/M", includesPackaging: false, sourceType: "official" },
+      specs: { capacityL: 33, torsoRange: "43–53 cm", torsoAdjustable: true, recommendedLoadKg: "7–11 kg", suspensionSystem: "AirScape 波浪泡沫背负", emptyWeightG: 1100 },
+      sources: [
+        { type: "official", name: "Osprey 官方规格页", url: "https://www.osprey.com", checkedAt: "2026-12-22", fields: ["weight", "capacityL", "recommendedLoadKg"], note: "空包参考重量（S/M 尺码）" },
+        { type: "editorial", name: "山径装备志编辑整理", url: null, checkedAt: "2026-12-22", fields: ["referencePrice", "evaluation"], note: "编辑综合选购意见" }
+      ]
+    },
+    "gregory-zulu-55": {
+      brandEn: "Gregory",
+      brandZh: "格里高利",
+      modelYear: 2024,
+      verifiedAt: "2026-12-22",
+      weight: { value: 1680, unit: "g", basis: "single", size: "M/L", includesPackaging: false, sourceType: "official" },
+      specs: { capacityL: 55, torsoRange: "46–56 cm", torsoAdjustable: true, recommendedLoadKg: "12–18 kg", suspensionSystem: "FreeFloat 动态悬浮网背", emptyWeightG: 1680 },
+      sources: [
+        { type: "official", name: "Gregory 官方规格页", url: "https://www.gregory.com", checkedAt: "2026-12-22", fields: ["weight", "capacityL", "recommendedLoadKg"], note: "空包参考重量（M/L 尺码）" },
+        { type: "editorial", name: "山径装备志编辑整理", url: null, checkedAt: "2026-12-22", fields: ["referencePrice", "evaluation"], note: "编辑综合选购意见" }
+      ]
+    },
+    "hoka-anacapa-mid": {
+      brandEn: "HOKA",
+      brandZh: null,
+      modelYear: 2024,
+      verifiedAt: "2026-12-22",
+      weight: { value: 860, unit: "g", basis: "pair", size: "EU 42", includesPackaging: false, sourceType: "official" },
+      specs: { cuffHeight: "中帮 (Mid)", waterproofTech: "GORE-TEX", outsoleTech: "Vibram Megagrip", weightBasisNote: "一双总重（单只约 430g）", referenceSize: "EU 42" },
+      sources: [
+        { type: "official", name: "HOKA 官方规格", url: "https://www.hoka.com", checkedAt: "2026-12-22", fields: ["weight", "outsoleTech", "waterproofTech"], note: "按一双重量换算（单只官方约 430g）" },
+        { type: "editorial", name: "山径装备志编辑整理", url: null, checkedAt: "2026-12-22", fields: ["referencePrice", "evaluation"], note: "编辑综合选购意见" }
+      ]
+    },
+    "bigagnes-copper-spur-ul2": {
+      brandEn: "Big Agnes",
+      brandZh: "毕格尼斯",
+      modelYear: 2024,
+      verifiedAt: "2026-12-22",
+      weight: { value: 1420, unit: "g", basis: "complete", size: "2P", includesPackaging: true, sourceType: "official" },
+      specs: { capacityPersons: 2, pitchType: "全自立双杆（DAC Featherlite）", minimumWeightG: 1220, packedWeightG: 1420, flyWaterproofMm: 1200, packedSizeCm: "50 × 15 cm" },
+      sources: [
+        { type: "official", name: "Big Agnes 官方规格页", url: "https://www.bigagnes.com", checkedAt: "2026-12-22", fields: ["weight", "minimumWeightG", "packedWeightG"], note: "1420g 为完整打包重，最小使用重约 1220g" },
+        { type: "editorial", name: "山径装备志编辑整理", url: null, checkedAt: "2026-12-22", fields: ["referencePrice", "evaluation"], note: "编辑综合选购意见" }
+      ]
+    },
+    "blackice-g700": {
+      brandEn: "BlackIce",
+      brandZh: "黑冰",
+      modelYear: null,
+      verifiedAt: null,
+      weight: { value: 1080, unit: "g", basis: "single", size: "M", includesPackaging: false, sourceType: "unverified" },
+      specs: { fillWeightG: 700, fillPower: 800, comfortTempC: -5, limitTempC: -11, tempStandard: "厂家标称（非 EN/ISO 独立测试，请保守评估）", totalWeightG: 1080, packedVolume: null },
+      sources: [
+        { type: "unverified", name: "电商旗舰店公开参数（待官网复核）", url: null, checkedAt: null, fields: ["weight", "comfortTempC", "fillWeightG"], note: "不同批次重量与温标略有差异，建议以实物称重为准" },
+        { type: "editorial", name: "山径装备志编辑整理", url: null, checkedAt: "2026-12-22", fields: ["referencePrice", "evaluation"], note: "编辑综合选购意见" }
+      ]
+    },
+    "thermarest-zlite-sol": {
+      brandEn: "Therm-a-Rest",
+      brandZh: null,
+      modelYear: 2024,
+      verifiedAt: "2026-12-22",
+      weight: { value: 410, unit: "g", basis: "single", size: "Regular", includesPackaging: false, sourceType: "official" },
+      specs: { rValue: 2.0, thicknessCm: 2.0, dimensionsCm: "183 × 51 cm", padType: "闭孔泡沫蛋槽垫（铝膜反射）" },
+      sources: [
+        { type: "official", name: "Therm-a-Rest 官方规格页", url: "https://www.thermarest.com", checkedAt: "2026-12-22", fields: ["weight", "rValue", "dimensionsCm"], note: "Regular 常规尺寸参考重量与 ASTM R 值" },
+        { type: "editorial", name: "山径装备志编辑整理", url: null, checkedAt: "2026-12-22", fields: ["referencePrice", "evaluation"], note: "编辑综合选购意见" }
+      ]
+    },
+    "blackdiamond-distance-z": {
+      brandEn: "Black Diamond",
+      brandZh: "黑钻",
+      modelYear: 2024,
+      verifiedAt: "2026-12-22",
+      weight: { value: 512, unit: "g", basis: "pair", size: "100–140cm", includesPackaging: false, sourceType: "official" },
+      specs: { material: "7075 铝合金 + 天然软木握把", lockType: "FlickLock 金属外锁", packedLengthCm: 69, weightBasisNote: "一对总重（单支约 256g）" },
+      sources: [
+        { type: "official", name: "Black Diamond 官方产品页", url: "https://www.blackdiamondequipment.com", checkedAt: "2026-12-22", fields: ["weight", "material", "packedLengthCm"], note: "重量为一对（两支）总重" },
+        { type: "editorial", name: "山径装备志编辑整理", url: null, checkedAt: "2026-12-22", fields: ["referencePrice", "evaluation"], note: "编辑综合选购意见" }
+      ]
+    },
+    "nitecore-nu25-ul": {
+      brandEn: "Nitecore",
+      brandZh: "奈特科尔",
+      modelYear: 2024,
+      verifiedAt: "2026-12-22",
+      weight: { value: 45, unit: "g", basis: "single", size: null, includesPackaging: false, sourceType: "official" },
+      specs: { maxLumens: 400, waterproofRating: "IP66", batteryType: "内置 650mAh 锂电（USB-C）", lightModes: "聚光 + 泛光 + 红光 + 电子锁定" },
+      sources: [
+        { type: "official", name: "Nitecore 官方规格", url: "https://flashlight.nitecore.com", checkedAt: "2026-12-22", fields: ["weight", "maxLumens", "waterproofRating"], note: "含超轻头带实称参考重" },
+        { type: "editorial", name: "山径装备志编辑整理", url: null, checkedAt: "2026-12-22", fields: ["referencePrice", "evaluation"], note: "编辑综合选购意见" }
+      ]
+    }
+  };
+
+  window.OUTDOOR_DATA.schemaVersion = "0.3";
+  window.OUTDOOR_DATA.gears = window.OUTDOOR_DATA.gears.map((g) => {
+    const meta = V03_META[g.id] || {};
+    const merged = {
+      ...g,
+      ...meta,
+      referencePrice: g.price,
+      currency: "CNY",
+      tags: Array.isArray(g.tags) ? g.tags : [...(g.scenarios || [])],
+      description: g.summary,
+      evaluation: {
+        sourceType: "editorial",
+        summary: g.summary,
+        pros: g.pros || [],
+        cons: g.cons || [],
+        buyingAdvice: g.buyingAdvice || ""
+      },
+      testLogs: Array.isArray(g.testLogs) ? g.testLogs : []
+    };
+    return typeof window.TGValidation?.normalizeCatalogGear === "function"
+      ? window.TGValidation.normalizeCatalogGear(merged)
+      : merged;
+  });
+})();

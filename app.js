@@ -1,18 +1,24 @@
 /**
- * TrailGear v0.2 — Client-side interactive state, multi-pack manager,
- * 30s shell finder, JSON backup/restore, and Canvas PNG share-card exporter.
- * Zero backend / zero build required; persists in localStorage.
+ * TrailGear v0.3 (Sprint 1–3) — Application Controller
+ * Orchestrates standardized catalog, personal gear inventory (FR-03),
+ * independent trip packing lists (FR-04), dynamic weight engine (FR-05),
+ * 3D terrain/pack/membrane views, 30s shell finder, comparison, and export.
  */
 
 (function () {
   "use strict";
 
-  const STORAGE_KEYS = {
-    LEGACY_PACK_V1: "trailgear_my_pack_v1",
-    PACKS_V2: "trailgear_packs_v2",
-    ACTIVE_PACK_V2: "trailgear_active_pack_v2",
-    CUSTOM_GEARS: "trailgear_custom_gears_v1"
-  };
+  const V = window.TGValidation;
+  const W = window.TGWeight;
+  const S = window.TGStorage;
+  const M = window.TGMigration;
+  const PG = window.TGPersonalGear;
+  const PL = window.TGPackingList;
+  const REQ = window.TGRequirements;
+  const CMP = window.TGCompare;
+  const EXP = window.TGExport;
+
+  const storage = S.createStorageAdapter();
 
   const CATEGORY_COLORS = {
     shell: "#1e3a2f",
@@ -23,93 +29,118 @@
     accessories: "#7b8781"
   };
 
+  const CATEGORY_ICONS = {
+    shell: "🧥",
+    insulation: "🧣",
+    pack: "🎒",
+    footwear: "🥾",
+    sleep: "⛺",
+    accessories: "🔦"
+  };
+
   const CARRY_TYPES = {
     base: "基础背负",
     worn: "穿戴在身",
     consumable: "消耗品"
   };
 
-  const STATUS_LABELS = {
-    owned: "已拥有",
-    packed: "✓ 已装包",
-    wishlist: "计划购入"
+  const LODGING_LABELS = {
+    camp: "自背露营",
+    inn: "轻装客栈",
+    dayhike: "一日轻徒"
   };
 
-  // ---------- Storage & Migration ----------
-  function loadJSON(key, fallback) {
-    try {
-      const raw = localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : fallback;
-    } catch {
-      return fallback;
-    }
+  const WEIGHT_SOURCE_LABELS = {
+    override: { text: "手动覆盖", cls: "weight-src-override" },
+    personal: { text: "个人实称", cls: "weight-src-personal" },
+    catalog: { text: "官方参考", cls: "" },
+    unknown: { text: "未知重量", cls: "weight-src-unknown" }
+  };
+
+  const SPEC_LABELS = {
+    membraneTech: "面料技术",
+    layers: "面料层数",
+    denier: "面料旦数",
+    waterproofMm: "防水指数 (mm)",
+    breathabilityNote: "透气表现",
+    pitZips: "腋下拉链",
+    helmetCompatible: "兼容头盔",
+    harnessPackCompatible: "兼容背包腰带",
+    hoodAdjust: "帽兜调节",
+    insulationType: "保暖材质",
+    fillPower: "蓬松度 (FP)",
+    faceDenier: "表布旦数",
+    windproof: "防风性",
+    activityType: "适用活动",
+    capacityL: "容量 (L)",
+    torsoRange: "背长范围",
+    torsoAdjustable: "背长可调",
+    recommendedLoadKg: "推荐负重",
+    suspensionSystem: "背负系统",
+    emptyWeightG: "空包参考重 (g)",
+    cuffHeight: "鞋帮高度",
+    waterproofTech: "防水技术",
+    outsoleTech: "大底技术",
+    weightBasisNote: "重量说明",
+    referenceSize: "参考尺码",
+    capacityPersons: "适用人数",
+    pitchType: "搭建方式",
+    minimumWeightG: "最小使用重 (g)",
+    packedWeightG: "完整打包重 (g)",
+    flyWaterproofMm: "外帐防水 (mm)",
+    packedSizeCm: "收纳尺寸",
+    fillWeightG: "充绒量 (g)",
+    comfortTempC: "舒适温标 (°C)",
+    limitTempC: "极限温标 (°C)",
+    tempStandard: "温标标准",
+    totalWeightG: "参考总重 (g)",
+    packedVolume: "收纳体积",
+    rValue: "R 值",
+    thicknessCm: "厚度 (cm)",
+    dimensionsCm: "展开尺寸",
+    padType: "防潮垫类型",
+    material: "主体材质",
+    lockType: "锁紧结构",
+    packedLengthCm: "收纳长度 (cm)",
+    maxLumens: "最大流明",
+    waterproofRating: "防护等级",
+    batteryType: "供电方式",
+    lightModes: "照明模式"
+  };
+
+  // ---------- Startup Migration & State ----------
+  const catalogGears = window.OUTDOOR_DATA.gears || [];
+  const migrationResult = M.runMigrationIfNeeded(storage, catalogGears);
+  const loaded = storage.loadAllV03();
+
+  if (!Array.isArray(loaded.packingLists) || loaded.packingLists.length === 0) {
+    const fallbackTrip = PL.createTripPack({ name: "默认徒步行程" });
+    loaded.packingLists = [fallbackTrip];
+    loaded.activePackId = fallbackTrip.id;
   }
-
-  function inferDefaultCarry(gearId, customGears) {
-    const all = [...(customGears || []), ...(window.OUTDOOR_DATA?.gears || [])];
-    const g = all.find((x) => x.id === gearId);
-    if (!g) return "base";
-    if (g.defaultCarry && CARRY_TYPES[g.defaultCarry]) return g.defaultCarry;
-    if (g.category === "footwear") return "worn";
-    return "base";
-  }
-
-  function normalizePackItem(item, customGears) {
-    if (!item || !item.gearId) return null;
-    const carryType = CARRY_TYPES[item.carryType]
-      ? item.carryType
-      : inferDefaultCarry(item.gearId, customGears);
-    const status = STATUS_LABELS[item.status] ? item.status : "wishlist";
-    return {
-      gearId: String(item.gearId),
-      qty: Math.max(1, Number(item.qty) || 1),
-      status,
-      carryType
-    };
-  }
-
-  function initPacksState(customGears) {
-    const savedV2 = loadJSON(STORAGE_KEYS.PACKS_V2, null);
-    if (Array.isArray(savedV2) && savedV2.length > 0) {
-      const packs = savedV2.map((p, idx) => ({
-        id: String(p.id || `pack-${Date.now()}-${idx}`),
-        name: String(p.name || `行程清单 ${idx + 1}`),
-        trailId: p.trailId || null,
-        items: Array.isArray(p.items)
-          ? p.items.map((i) => normalizePackItem(i, customGears)).filter(Boolean)
-          : []
-      }));
-      const savedActive = loadJSON(STORAGE_KEYS.ACTIVE_PACK_V2, null);
-      const activePackId = packs.some((p) => p.id === savedActive) ? savedActive : packs[0].id;
-      return { packs, activePackId };
-    }
-
-    // Seamless migration from v0.1 single-pack storage
-    const legacyItems = loadJSON(STORAGE_KEYS.LEGACY_PACK_V1, []);
-    const defaultPack = {
-      id: "pack-default",
-      name: "默认徒步背包",
-      trailId: null,
-      items: Array.isArray(legacyItems)
-        ? legacyItems.map((i) => normalizePackItem(i, customGears)).filter(Boolean)
-        : []
-    };
-    return { packs: [defaultPack], activePackId: defaultPack.id };
-  }
-
-  const initialCustomGears = loadJSON(STORAGE_KEYS.CUSTOM_GEARS, []);
-  const initialPackData = initPacksState(initialCustomGears);
 
   const state = {
     activeView: "catalog",
     category: "all",
+    brandFilter: "all",
+    ownedFilter: "all",
     search: "",
     priceRange: "all",
     sortBy: "rating-desc",
     compareIds: [],
-    customGears: initialCustomGears,
-    packs: initialPackData.packs,
-    activePackId: initialPackData.activePackId,
+    personalGear: Array.isArray(loaded.personalGear) ? loaded.personalGear : [],
+    personalFilters: {
+      search: "",
+      category: "all",
+      status: "all",
+      sortBy: "recent"
+    },
+    personalSelectedIds: new Set(),
+    packs: loaded.packingLists,
+    activePackId: loaded.packingLists.some((p) => p.id === loaded.activePackId)
+      ? loaded.activePackId
+      : loaded.packingLists[0].id,
+    settings: loaded.settings || {},
     trailVariants: { wugongshan: "camp" },
     activeTerrainTrailId: "wugongshan",
     activeTerrainWpIdx: 1,
@@ -120,7 +151,9 @@
       scene: "ridge",
       priority: "lightweight"
     },
-    shareTheme: "editorial"
+    shareTheme: "editorial",
+    pendingMerge: null,
+    pendingPicker: null
   };
 
   let terrainViewer = null;
@@ -128,16 +161,31 @@
   let membrane3dViewer = null;
 
   function saveState() {
-    try {
-      localStorage.setItem(STORAGE_KEYS.PACKS_V2, JSON.stringify(state.packs));
-      localStorage.setItem(STORAGE_KEYS.ACTIVE_PACK_V2, JSON.stringify(state.activePackId));
-      localStorage.setItem(STORAGE_KEYS.CUSTOM_GEARS, JSON.stringify(state.customGears));
-    } catch {
-      // Ignore quota errors in private browsing modes
+    const res = storage.saveAllV03({
+      personalGear: state.personalGear,
+      packingLists: state.packs,
+      activePackId: state.activePackId,
+      customGear: state.personalGear.filter((g) => g.gearId === null),
+      settings: state.settings
+    });
+    if (!res.ok) {
+      showToast(`⚠ ${res.error}`);
     }
   }
 
-  // ---------- Helpers ----------
+  // ---------- Lookups & Formatting Helpers ----------
+  function getCatalogMap() {
+    return new Map(catalogGears.map((g) => [g.id, g]));
+  }
+
+  function getPersonalMap() {
+    return new Map(state.personalGear.map((g) => [g.id, g]));
+  }
+
+  function findCatalogGearById(id) {
+    return catalogGears.find((g) => g.id === id) || null;
+  }
+
   function getActivePack() {
     let pack = state.packs.find((p) => p.id === state.activePackId);
     if (!pack && state.packs.length > 0) {
@@ -147,34 +195,20 @@
     return pack;
   }
 
-  function getAllGears() {
-    return [...state.customGears, ...window.OUTDOOR_DATA.gears];
-  }
-
-  function getCatalogGears() {
-    return getAllGears().filter((g) => !g.isCustom || g.showInCatalog !== false);
-  }
-
-  function findGearById(id) {
-    return getAllGears().find((g) => g.id === id);
-  }
-
   function getCategoryLabel(catId) {
     const found = window.OUTDOOR_DATA.categories.find((c) => c.id === catId);
     return found ? found.label : "其他";
   }
 
-  function formatWeight(grams) {
-    const n = Number(grams) || 0;
-    if (n >= 1000) {
-      return `${(n / 1000).toFixed(2)} kg`;
-    }
-    return `${Math.round(n)} g`;
+  function formatWeight(grams, unknownText = "未知") {
+    return W.formatWeightG(grams, unknownText);
   }
 
-  function formatPrice(price) {
-    if (!price) return "未填写";
-    return `¥${Number(price).toLocaleString("zh-CN")}`;
+  function formatPrice(price, unknownText = "未知") {
+    if (price === null || price === undefined || price === "") return unknownText;
+    const n = Number(price);
+    if (!Number.isFinite(n)) return unknownText;
+    return `¥${Math.round(n).toLocaleString("zh-CN")}`;
   }
 
   function escapeHTML(str) {
@@ -190,21 +224,12 @@
     return window.BrandLogos ? window.BrandLogos.renderBrandLogoHTML(brandName, size) : "";
   }
 
-  const CATEGORY_ICONS = {
-    shell: "🧥",
-    insulation: "🧣",
-    pack: "🎒",
-    footwear: "🥾",
-    sleep: "⛺",
-    accessories: "🔦"
-  };
-
   function gearPhotoHTML(gear, variant = "card") {
-    const catColor = CATEGORY_COLORS[gear.category] || "#1e3a2f";
-    const catIcon = CATEGORY_ICONS[gear.category] || "⛰";
-    const catLabel = escapeHTML(getCategoryLabel(gear.category));
-    const altText = escapeHTML(`${gear.brand || ""} ${gear.name || ""}`.trim());
-    const hasImg = Boolean(gear.image);
+    const catColor = CATEGORY_COLORS[gear?.category] || "#1e3a2f";
+    const catIcon = CATEGORY_ICONS[gear?.category] || "⛰";
+    const catLabel = escapeHTML(getCategoryLabel(gear?.category));
+    const altText = escapeHTML(`${gear?.brand || ""} ${gear?.name || ""}`.trim());
+    const hasImg = Boolean(gear?.image);
     const imgMarkup = hasImg
       ? `<img src="${escapeHTML(gear.image)}" alt="${altText}" loading="lazy" decoding="async" onerror="this.parentElement.classList.add('gear-photo-fallback');this.remove();" />`
       : "";
@@ -227,72 +252,27 @@
   let toastTimer = null;
   function showToast(msg) {
     const el = document.getElementById("toast");
+    if (!el) return;
     el.textContent = msg;
     el.classList.remove("hidden");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.add("hidden"), 2800);
+    toastTimer = setTimeout(() => el.classList.add("hidden"), 3200);
   }
 
-  function isInActivePack(gearId) {
+  function isCatalogInActivePack(gearId) {
     const pack = getActivePack();
-    return pack ? pack.items.some((item) => item.gearId === gearId) : false;
+    return pack ? pack.items.some((item) => item.gearId === gearId && item.status !== "excluded") : false;
   }
 
-  function computePackMetrics(pack) {
-    const rows = (pack?.items || [])
-      .map((item) => {
-        const gear = findGearById(item.gearId);
-        return gear ? { ...item, gear } : null;
-      })
-      .filter(Boolean);
+  function getOwnedCountForCatalog(gearId) {
+    return state.personalGear.filter((p) => p.gearId === gearId && p.status === "owned").length;
+  }
 
-    let baseWeightG = 0;
-    let wornWeightG = 0;
-    let consumableWeightG = 0;
-    let totalPrice = 0;
-    let ownedCount = 0;
-    let wishCount = 0;
-    const baseByCat = {};
-
-    rows.forEach((r) => {
-      const w = (Number(r.gear.weightG) || 0) * r.qty;
-      const p = (Number(r.gear.price) || 0) * r.qty;
-      totalPrice += p;
-
-      if (r.status === "owned" || r.status === "packed") ownedCount++;
-      if (r.status === "wishlist") wishCount++;
-
-      if (r.carryType === "worn") {
-        wornWeightG += w;
-      } else if (r.carryType === "consumable") {
-        consumableWeightG += w;
-      } else {
-        baseWeightG += w;
-        baseByCat[r.gear.category] = (baseByCat[r.gear.category] || 0) + w;
-      }
+  function computeActivePackMetrics(pack = getActivePack()) {
+    return W.calculatePackWeights(pack, {
+      personalById: getPersonalMap(),
+      catalogById: getCatalogMap()
     });
-
-    const totalWeightG = baseWeightG + wornWeightG + consumableWeightG;
-    return {
-      rows,
-      baseWeightG,
-      wornWeightG,
-      consumableWeightG,
-      totalWeightG,
-      totalPrice,
-      ownedCount,
-      wishCount,
-      baseByCat
-    };
-  }
-
-  function getWeightTierText(baseGrams, totalGrams) {
-    if (totalGrams === 0) return "还没有添加装备";
-    if (baseGrams === 0) return "当前均为穿戴或消耗品";
-    if (baseGrams < 4500) return "超轻量化 (UL) · 极佳行进体验";
-    if (baseGrams < 8000) return "轻量化 (LW) · 适合 1–3 日轻重装徒步";
-    if (baseGrams < 12000) return "常规重装 · 适合多日自背露营";
-    return "重装负重 · 建议检查大件是否有减重空间";
   }
 
   // ---------- Navigation ----------
@@ -307,6 +287,9 @@
     const hero = document.getElementById("heroSection");
     hero.classList.toggle("hidden", viewName !== "catalog");
 
+    if (viewName === "mygear") {
+      renderPersonalGearView();
+    }
     if (viewName === "mypack") {
       renderPack();
       requestAnimationFrame(() => ensurePack3DViewer());
@@ -332,29 +315,43 @@
   }
 
   function updateStaticCountsAndBadges() {
-    document.getElementById("navCatalogCount").textContent = getCatalogGears().length;
+    document.getElementById("navCatalogCount").textContent = catalogGears.length;
     document.getElementById("navTrailsCount").textContent = window.OUTDOOR_DATA.trails.length;
-    const pack = getActivePack();
-    const totalCount = (pack?.items || []).reduce((sum, item) => sum + item.qty, 0);
-    document.getElementById("navPackCount").textContent = totalCount;
+    const ownedCount = state.personalGear.filter((g) => g.status === "owned").length;
+    const navPersonal = document.getElementById("navPersonalCount");
+    if (navPersonal) navPersonal.textContent = ownedCount;
 
-    const shellCount = window.OUTDOOR_DATA.gears.filter((g) => g.category === "shell").length;
+    const pack = getActivePack();
+    const activeQty = (pack?.items || [])
+      .filter((i) => i.status !== "excluded")
+      .reduce((sum, item) => sum + (item.qty || 1), 0);
+    document.getElementById("navPackCount").textContent = activeQty;
+
+    const shellCount = catalogGears.filter((g) => g.category === "shell").length;
     const heroShell = document.getElementById("heroShellCount");
     const heroTrail = document.getElementById("heroTrailCount");
     if (heroShell) heroShell.textContent = shellCount;
     if (heroTrail) heroTrail.textContent = window.OUTDOOR_DATA.trails.length;
   }
 
-  // ---------- Catalog Rendering ----------
+  // ---------- Catalog Rendering (FR-01 / FR-02 / FR-03 entry) ----------
+  function populateBrandFilter() {
+    const sel = document.getElementById("brandFilter");
+    if (!sel) return;
+    const brands = Array.from(new Set(catalogGears.map((g) => g.brand))).sort();
+    sel.innerHTML = `<option value="all">全部品牌 (${brands.length})</option>` +
+      brands.map((b) => `<option value="${escapeHTML(b)}">${escapeHTML(b)}</option>`).join("");
+    sel.value = state.brandFilter;
+  }
+
   function renderCategoryPills() {
     const wrap = document.getElementById("categoryPills");
-    const all = getCatalogGears();
     wrap.innerHTML = window.OUTDOOR_DATA.categories
       .map((cat) => {
         const count =
           cat.id === "all"
-            ? all.length
-            : all.filter((g) => g.category === cat.id).length;
+            ? catalogGears.length
+            : catalogGears.filter((g) => g.category === cat.id).length;
         const active = state.category === cat.id ? "active" : "";
         return `<button class="pill ${active}" data-cat="${cat.id}">${escapeHTML(cat.label)} (${count})</button>`;
       })
@@ -363,13 +360,19 @@
 
   function getFilteredGears() {
     const kw = state.search.trim().toLowerCase();
-    const list = getCatalogGears().filter((g) => {
+    const list = catalogGears.filter((g) => {
       if (state.category !== "all" && g.category !== state.category) return false;
+      if (state.brandFilter !== "all" && g.brand !== state.brandFilter) return false;
 
-      if (state.priceRange === "under1000" && g.price >= 1000) return false;
-      if (state.priceRange === "1000-2000" && (g.price < 1000 || g.price > 2000)) return false;
-      if (state.priceRange === "2000-3500" && (g.price <= 2000 || g.price > 3500)) return false;
-      if (state.priceRange === "over3500" && g.price <= 3500) return false;
+      const ownedN = getOwnedCountForCatalog(g.id);
+      if (state.ownedFilter === "owned" && ownedN === 0) return false;
+      if (state.ownedFilter === "not-owned" && ownedN > 0) return false;
+
+      const price = g.referencePrice ?? g.price;
+      if (state.priceRange === "under1000" && (price === null || price >= 1000)) return false;
+      if (state.priceRange === "1000-2000" && (price === null || price < 1000 || price > 2000)) return false;
+      if (state.priceRange === "2000-3500" && (price === null || price <= 2000 || price > 3500)) return false;
+      if (state.priceRange === "over3500" && (price === null || price <= 3500)) return false;
 
       if (kw) {
         const trailNames = (g.trails || [])
@@ -381,6 +384,8 @@
         const haystack = [
           g.name,
           g.brand,
+          g.brandEn,
+          g.brandZh,
           getCategoryLabel(g.category),
           g.membrane,
           g.summary,
@@ -396,9 +401,13 @@
     });
 
     list.sort((a, b) => {
-      if (state.sortBy === "weight-asc") return a.weightG - b.weightG;
-      if (state.sortBy === "price-asc") return a.price - b.price;
-      if (state.sortBy === "price-desc") return b.price - a.price;
+      const wa = a.weight?.value ?? Number.POSITIVE_INFINITY;
+      const wb = b.weight?.value ?? Number.POSITIVE_INFINITY;
+      const pa = a.referencePrice ?? Number.POSITIVE_INFINITY;
+      const pb = b.referencePrice ?? Number.POSITIVE_INFINITY;
+      if (state.sortBy === "weight-asc") return wa - wb;
+      if (state.sortBy === "price-asc") return pa - pb;
+      if (state.sortBy === "price-desc") return (b.referencePrice ?? -1) - (a.referencePrice ?? -1);
       return (b.rating || 0) - (a.rating || 0);
     });
     return list;
@@ -407,14 +416,14 @@
   function renderCatalog() {
     renderCategoryPills();
     const list = getFilteredGears();
-    document.getElementById("resultsCount").textContent = `共找到 ${list.length} 件装备`;
+    document.getElementById("resultsCount").textContent = `共找到 ${list.length} 件公共装备`;
 
     const grid = document.getElementById("gearGrid");
     if (!list.length) {
       grid.innerHTML = `
         <div class="empty-state" style="grid-column: 1 / -1;">
           <h3>没有找到符合条件的装备</h3>
-          <p>试试清空搜索关键词，或者直接点击右上角「添加自定义装备」录入你想找的款式。</p>
+          <p>试试清空搜索或切换筛选条件，或者点击右上角「录入我的装备」添加个人自定义装备。</p>
         </div>
       `;
       return;
@@ -423,15 +432,26 @@
     grid.innerHTML = list
       .map((g) => {
         const compared = state.compareIds.includes(g.id);
-        const inPack = isInActivePack(g.id);
-        const customBadge = g.isCustom ? `<span class="tag-custom">我的收录</span>` : "";
+        const inPack = isCatalogInActivePack(g.id);
+        const ownedN = getOwnedCountForCatalog(g.id);
+        const trust = V.getTrustStatus(g);
+        const basisLabel =
+          g.weight?.basis && g.weight.basis !== "single"
+            ? ` (${V.WEIGHT_BASIS_LABELS[g.weight.basis] || g.weight.basis})`
+            : "";
 
         return `
           <article class="gear-card">
-            <div class="gear-card-media" data-action="detail" data-id="${g.id}" title="点击查看详情与实测">
+            <div class="gear-card-media" data-action="detail" data-id="${g.id}" title="点击查看参数来源与详情">
               ${gearPhotoHTML(g, "card")}
-              <span class="gear-media-weight num">${formatWeight(g.weightG)}</span>
-              ${g.rating ? `<span class="gear-media-rating num">★ ${g.rating.toFixed(1)}</span>` : ""}
+              <span class="gear-media-weight num">${formatWeight(g.weight?.value)}${escapeHTML(basisLabel)}</span>
+              ${
+                trust.level === "unverified"
+                  ? `<span class="gear-media-rating trust-unverified">⚠ 待核实</span>`
+                  : g.rating
+                  ? `<span class="gear-media-rating num">★ ${g.rating.toFixed(1)}</span>`
+                  : ""
+              }
             </div>
 
             <div class="gear-card-top">
@@ -440,7 +460,7 @@
                   ${brandLogo(g.brand, "sm")}
                   <span class="gear-brand">${escapeHTML(g.brand)}</span>
                   <span class="tag-cat">${escapeHTML(getCategoryLabel(g.category))}</span>
-                  ${customBadge}
+                  ${ownedN > 0 ? `<span class="tag-owned">已拥有${ownedN > 1 ? ` ×${ownedN}` : ""}</span>` : ""}
                 </div>
                 <h3 class="gear-name" data-action="detail" data-id="${g.id}">${escapeHTML(g.name)}</h3>
               </div>
@@ -452,21 +472,21 @@
             <div class="gear-specs">
               <div class="spec-cell">
                 <span class="spec-label">参考价</span>
-                <span class="spec-val">${formatPrice(g.price)}</span>
+                <span class="spec-val">${formatPrice(g.referencePrice)}</span>
               </div>
               <div class="spec-cell">
-                <span class="spec-label">重量</span>
-                <span class="spec-val">${formatWeight(g.weightG)}</span>
+                <span class="spec-label">重量 (${escapeHTML(V.WEIGHT_BASIS_LABELS[g.weight?.basis] || "单件")})</span>
+                <span class="spec-val">${formatWeight(g.weight?.value)}</span>
               </div>
               <div class="spec-cell">
-                <span class="spec-label">推荐度</span>
-                <span class="spec-val">${g.rating ? `★ ${g.rating.toFixed(1)}` : "自录入"}</span>
+                <span class="spec-label">参数可信度</span>
+                <span class="spec-val" style="font-size:12px;">${escapeHTML(trust.label)}</span>
               </div>
             </div>
 
-            <div class="gear-membrane">${escapeHTML(g.membrane || "用户自定义装备")}</div>
+            <div class="gear-membrane">${escapeHTML(g.membrane || "标准参数")}</div>
 
-            <p class="gear-summary">${escapeHTML(g.summary || "暂无实测备注")}</p>
+            <p class="gear-summary">${escapeHTML(g.evaluation?.summary || g.summary || "")}</p>
 
             <div class="gear-tags">
               ${(g.scenarios || []).map((s) => `<span class="scenario-tag">${escapeHTML(s)}</span>`).join("")}
@@ -474,15 +494,13 @@
 
             <div class="gear-card-footer">
               <div class="gear-footer-left">
-                <button class="btn btn-ghost btn-sm" data-action="detail" data-id="${g.id}">详情与实测 →</button>
-                ${
-                  g.isCustom
-                    ? `<button class="btn btn-ghost btn-xs" data-action="edit-custom" data-id="${g.id}">编辑</button>`
-                    : ""
-                }
+                <button class="btn btn-ghost btn-xs" data-action="detail" data-id="${g.id}">参数与来源</button>
+                <button class="btn btn-outline btn-xs" data-action="add-personal" data-id="${g.id}">
+                  ${ownedN > 0 ? "+ 再录一件" : "+ 收入我的装备"}
+                </button>
               </div>
-              <button class="btn btn-sm ${inPack ? "btn-in-pack" : "btn-primary"}" data-action="add-pack" data-id="${g.id}">
-                ${inPack ? "✓ 已在清单" : "+ 加入清单"}
+              <button class="btn btn-xs ${inPack ? "btn-in-pack" : "btn-primary"}" data-action="add-pack" data-id="${g.id}">
+                ${inPack ? "✓ 已在行程" : "+ 加入行程"}
               </button>
             </div>
           </article>
@@ -491,15 +509,58 @@
       .join("");
   }
 
-  // ---------- Gear Detail Modal ----------
+  // ---------- Gear Detail Modal (FR-01 & FR-02 Sources / Credibility) ----------
+  function formatSpecValue(val) {
+    if (val === null || val === undefined || val === "") return "待核实";
+    if (typeof val === "boolean") return val ? "支持" : "不支持";
+    return String(val);
+  }
+
   function openDetailModal(gearId) {
-    const g = findGearById(gearId);
+    const g = findCatalogGearById(gearId);
     if (!g) return;
 
-    const inPack = isInActivePack(g.id);
+    const inPack = isCatalogInActivePack(g.id);
+    const ownedN = getOwnedCountForCatalog(g.id);
+    const trust = V.getTrustStatus(g);
+    const basisText = V.WEIGHT_BASIS_LABELS[g.weight?.basis] || "单件";
+    const weightDetail = `${formatWeight(g.weight?.value)} · ${basisText}${g.weight?.size ? ` (${g.weight.size})` : ""}${g.weight?.includesPackaging ? " · 含包装" : ""}`;
+
     const matchingTrails = window.OUTDOOR_DATA.trails.filter((t) =>
       (g.trails || []).includes(t.id)
     );
+
+    const specEntries = Object.entries(g.specs || {});
+    const specsHTML = specEntries.length
+      ? `
+        <div class="detail-specs-grid">
+          ${specEntries
+            .map(
+              ([k, val]) => `
+            <div class="detail-spec-item">
+              <span>${escapeHTML(SPEC_LABELS[k] || k)}</span>
+              <strong>${escapeHTML(formatSpecValue(val))}</strong>
+            </div>`
+            )
+            .join("")}
+        </div>`
+      : "";
+
+    const sourcesHTML = (g.sources || []).length
+      ? `<ul class="source-list">
+          ${g.sources
+            .map((src) => {
+              const typeLabel = V.SOURCE_TYPE_LABELS[src.type] || src.type;
+              const linkHtml = src.url
+                ? `<a href="${escapeHTML(src.url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(src.name)}</a>`
+                : `<strong>${escapeHTML(src.name)}</strong>`;
+              const datePart = src.checkedAt ? ` · 核验于 ${escapeHTML(src.checkedAt)}` : " · 未完成核验";
+              const notePart = src.note ? `（${escapeHTML(src.note)}）` : "";
+              return `<li>[${escapeHTML(typeLabel)}] ${linkHtml}${datePart}${notePart}</li>`;
+            })
+            .join("")}
+        </ul>`
+      : `<p style="margin:0;color:var(--ink-muted);">暂无已登记的参数来源，请以品牌官网实测为准。</p>`;
 
     const body = document.getElementById("detailModalBody");
     body.innerHTML = `
@@ -512,37 +573,52 @@
             ${brandLogo(g.brand, "md")}
             <span class="gear-brand">${escapeHTML(g.brand)}</span>
             <span class="tag-cat">${escapeHTML(getCategoryLabel(g.category))}</span>
-            <span class="tag-carry">${escapeHTML(CARRY_TYPES[g.defaultCarry || "base"])}</span>
-            ${g.isCustom ? `<span class="tag-custom">我的收录</span>` : ""}
+            <span class="trust-badge ${trust.badgeClass}">${escapeHTML(trust.label)}</span>
+            ${ownedN > 0 ? `<span class="tag-owned">我已拥有 ×${ownedN}</span>` : ""}
           </div>
           <h2 id="detailTitle">${escapeHTML(g.name)}</h2>
-          <p class="gear-summary">${escapeHTML(g.summary)}</p>
+          <p class="gear-summary">${escapeHTML(g.evaluation?.summary || g.summary)}</p>
         </div>
       </div>
 
       <div class="detail-kpis">
         <div class="kpi-box">
-          <span>参考价</span>
-          <strong class="num">${formatPrice(g.price)}</strong>
+          <span>参考价 (${escapeHTML(g.currency || "CNY")})</span>
+          <strong class="num">${formatPrice(g.referencePrice)}</strong>
         </div>
         <div class="kpi-box">
-          <span>重量</span>
-          <strong class="num">${formatWeight(g.weightG)}</strong>
+          <span>参考重量与基准</span>
+          <strong class="num" style="font-size:13.5px;">${escapeHTML(weightDetail)}</strong>
         </div>
         <div class="kpi-box">
-          <span>防水/防护</span>
-          <strong>${escapeHTML(g.waterproof || "—")}</strong>
+          <span>产品年份 / 核验日期</span>
+          <strong class="num" style="font-size:13.5px;">${g.modelYear || "未注明"} / ${g.verifiedAt || "待核实"}</strong>
         </div>
         <div class="kpi-box">
-          <span>透气/温标</span>
-          <strong>${escapeHTML(g.breathability || "—")}</strong>
+          <span>默认携带属性</span>
+          <strong>${escapeHTML(CARRY_TYPES[g.defaultCarry || "base"])}</strong>
         </div>
       </div>
 
-      <div class="gear-membrane" style="margin-bottom: 14px;">核心材质 / 结构：${escapeHTML(g.membrane || "用户自定义")}</div>
+      ${specsHTML}
+
+      <div class="detail-sources-box">
+        <div class="detail-sources-head">
+          <strong>数据来源与可信度说明 (FR-02)</strong>
+          <span class="trust-badge ${trust.badgeClass}">${escapeHTML(trust.label)}</span>
+        </div>
+        ${sourcesHTML}
+        <p style="margin:8px 0 0; font-size:12px; color:var(--ink-muted);">
+          实测记录：${
+            (g.testLogs || []).length > 0
+              ? `已录入 ${g.testLogs.length} 条真实上山实测`
+              : "当前暂无个人实测记录（下方优缺点与选购建议为编辑综合整理，不代表个人实测报告）"
+          }
+        </p>
+      </div>
 
       ${
-        g.category === "shell" && !g.isCustom
+        g.category === "shell"
           ? `
         <div class="membrane-3d-box">
           <div class="membrane-3d-head">
@@ -560,24 +636,24 @@
       }
 
       ${
-        g.pros?.length || g.cons?.length
+        g.evaluation?.pros?.length || g.evaluation?.cons?.length
           ? `
         <div class="pros-cons">
           <div class="pc-box pc-pros">
-            <h4>✓ 实测亮点</h4>
-            <ul>${(g.pros || []).map((p) => `<li>${escapeHTML(p)}</li>`).join("")}</ul>
+            <h4>✓ 编辑评价 · 主要优势</h4>
+            <ul>${(g.evaluation.pros || []).map((p) => `<li>${escapeHTML(p)}</li>`).join("")}</ul>
           </div>
           <div class="pc-box pc-cons">
-            <h4>! 需要注意的短板</h4>
-            <ul>${(g.cons || []).map((c) => `<li>${escapeHTML(c)}</li>`).join("")}</ul>
+            <h4>! 编辑评价 · 需要注意的不足</h4>
+            <ul>${(g.evaluation.cons || []).map((c) => `<li>${escapeHTML(c)}</li>`).join("")}</ul>
           </div>
         </div>`
           : ""
       }
 
       ${
-        g.buyingAdvice
-          ? `<div class="advice-box"><strong>选购建议：</strong>${escapeHTML(g.buyingAdvice)}</div>`
+        g.evaluation?.buyingAdvice
+          ? `<div class="advice-box"><strong>编辑选购建议：</strong>${escapeHTML(g.evaluation.buyingAdvice)}</div>`
           : ""
       }
 
@@ -585,7 +661,7 @@
         matchingTrails.length
           ? `
         <div style="margin: 14px 0;">
-          <div style="font-size: 12px; color: var(--ink-muted); margin-bottom: 6px;">适合以下实测线路（点击直达）：</div>
+          <div style="font-size: 12px; color: var(--ink-muted); margin-bottom: 6px;">关联经典线路（点击直达）：</div>
           <div class="gear-tags">
             ${matchingTrails
               .map(
@@ -599,30 +675,19 @@
       }
 
       <div class="detail-actions">
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          ${
-            g.isCustom
-              ? `<button class="btn btn-outline btn-sm" data-action="edit-custom" data-id="${g.id}">编辑自录信息</button>`
-              : `<button class="btn btn-outline btn-sm" id="detailBuyDemoBtn">查看官方/参考购买渠道 (演示占位)</button>`
-          }
-        </div>
+        <button class="btn btn-outline btn-sm" data-action="add-personal" data-id="${g.id}">
+          ${ownedN > 0 ? `+ 再录入一件到我的装备 (已有 ${ownedN})` : "+ 加入我的装备库"}
+        </button>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button class="btn btn-outline btn-sm" data-action="compare" data-id="${g.id}">
             ${state.compareIds.includes(g.id) ? "✓ 已在对比栏" : "+ 加入横向对比"}
           </button>
           <button class="btn btn-sm ${inPack ? "btn-in-pack" : "btn-primary"}" data-action="add-pack" data-id="${g.id}">
-            ${inPack ? "✓ 已加入当前清单" : "+ 加入当前清单"}
+            ${inPack ? "✓ 已加入当前行程" : "+ 加入当前行程"}
           </button>
         </div>
       </div>
     `;
-
-    const demoBtn = document.getElementById("detailBuyDemoBtn");
-    if (demoBtn) {
-      demoBtn.addEventListener("click", () => {
-        showToast("原型提示：此处为后续导购/官方链接占位，当前版本暂未接入外部电商");
-      });
-    }
 
     body.querySelectorAll("[data-jump-trail]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -638,7 +703,7 @@
       membrane3dViewer.dispose();
       membrane3dViewer = null;
     }
-    if (g.category === "shell" && !g.isCustom && window.TrailGear3D?.createMembrane3DViewer) {
+    if (g.category === "shell" && window.TrailGear3D?.createMembrane3DViewer) {
       requestAnimationFrame(() => {
         const mc = document.getElementById("membrane3dCanvas");
         if (!mc) return;
@@ -652,6 +717,316 @@
         }
       });
     }
+  }
+
+  // ---------- Sprint 2: Personal Gear Inventory View (FR-03) ----------
+  function renderPersonalGearView() {
+    const stats = PG.computePersonalStats(state.personalGear);
+    const statsWrap = document.getElementById("personalStatsGrid");
+
+    statsWrap.innerHTML = `
+      <div class="dash-metric">
+        <span class="dash-label">已拥有装备</span>
+        <strong class="dash-value num">${stats.ownedCount}</strong>
+        <span class="dash-sub">共 ${stats.ownedUnits} 件实物 · 总记录 ${stats.totalRecords} 条</span>
+      </div>
+      <div class="dash-metric">
+        <span class="dash-label">已拥有总重量</span>
+        <strong class="dash-value num">${W.formatKg(stats.ownedTotalWeightG)}</strong>
+        <span class="dash-sub">${stats.isWeightComplete ? "全部已称重" : `⚠ 含 ${stats.ownedUnknownWeightCount} 件未填重量`}</span>
+      </div>
+      <div class="dash-metric">
+        <span class="dash-label">已知购买总金额</span>
+        <strong class="dash-value num">${formatPrice(stats.ownedKnownSpend)}</strong>
+        <span class="dash-sub">${stats.isSpendComplete ? "价格记录完整" : `⚠ 含 ${stats.ownedUnknownPriceCount} 件未知价 · 统计不完整`}</span>
+      </div>
+      <div class="dash-metric">
+        <span class="dash-label">想购买清单</span>
+        <strong class="dash-value num">${stats.wishlistCount}</strong>
+        <span class="dash-sub">计划升级或补齐</span>
+      </div>
+      <div class="dash-metric">
+        <span class="dash-label">待维修</span>
+        <strong class="dash-value num">${stats.repairCount}</strong>
+        <span class="dash-sub">已出售/淘汰 ${stats.soldOrRetiredCount} 件</span>
+      </div>
+    `;
+
+    // Prune deleted IDs from batch selection
+    const validIds = new Set(state.personalGear.map((g) => g.id));
+    state.personalSelectedIds.forEach((id) => {
+      if (!validIds.has(id)) state.personalSelectedIds.delete(id);
+    });
+    const batchBtn = document.getElementById("personalBatchAddTripBtn");
+    document.getElementById("personalSelectedCount").textContent = state.personalSelectedIds.size;
+    batchBtn.disabled = state.personalSelectedIds.size === 0;
+
+    const filtered = PG.filterPersonalGears(state.personalGear, state.personalFilters);
+    const wrap = document.getElementById("personalGearListWrap");
+
+    if (state.personalGear.length === 0) {
+      wrap.innerHTML = `
+        <div class="empty-state">
+          <h3>你的个人装备库还是空的</h3>
+          <p>可以从「装备库」把你已拥有的装备一键收入个人库，记录真实入手价与实称重量，或手动添加自定义装备。</p>
+          <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+            <button class="btn btn-primary btn-sm" id="emptyPersonalGoCatalog">去公共装备库挑选</button>
+            <button class="btn btn-outline btn-sm" id="emptyPersonalAddCustom">+ 手动添加自定义装备</button>
+          </div>
+        </div>
+      `;
+      document.getElementById("emptyPersonalGoCatalog").addEventListener("click", () => switchView("catalog"));
+      document.getElementById("emptyPersonalAddCustom").addEventListener("click", () => openPersonalGearModal({}));
+      return;
+    }
+
+    if (filtered.length === 0) {
+      wrap.innerHTML = `
+        <div class="empty-state">
+          <h3>没有匹配的个人装备</h3>
+          <p>请调整搜索词、分类或状态筛选条件。</p>
+        </div>
+      `;
+      return;
+    }
+
+    wrap.innerHTML = `
+      <table class="pack-table">
+        <thead>
+          <tr>
+            <th style="width:36px;"><input type="checkbox" id="personalSelectAll" aria-label="全选当前列表" /></th>
+            <th>装备 / 规格</th>
+            <th>分类</th>
+            <th>状态</th>
+            <th>实称单重</th>
+            <th>入手价</th>
+            <th>数量</th>
+            <th>购买日期 / 备注</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${filtered
+            .map((g) => {
+              const checked = state.personalSelectedIds.has(g.id) ? "checked" : "";
+              const statusOpts = V.VALID_PERSONAL_STATUS.map(
+                (st) =>
+                  `<option value="${st}" ${g.status === st ? "selected" : ""}>${escapeHTML(V.PERSONAL_STATUS_LABELS[st])}</option>`
+              ).join("");
+              return `
+                <tr>
+                  <td><input type="checkbox" data-personal-check="${g.id}" ${checked} aria-label="选择 ${escapeHTML(g.name)}" /></td>
+                  <td>
+                    <div class="brand-inline-cell">
+                      ${gearPhotoHTML(g, "mini")}
+                      <div>
+                        <strong>${escapeHTML(g.name)}</strong>
+                        ${g.size ? `<span class="tag-cat" style="margin-left:4px;">${escapeHTML(g.size)}</span>` : ""}
+                        ${g.gearId === null ? `<span class="tag-custom" style="margin-left:4px;">自定义</span>` : ""}
+                        <div class="inline-brand-meta" style="font-size:12px; color:var(--ink-muted);">
+                          ${brandLogo(g.brand, "xs")}<span>${escapeHTML(g.brand)}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+                  <td><span class="tag-cat">${escapeHTML(getCategoryLabel(g.category))}</span></td>
+                  <td>
+                    <select class="status-select status-${g.status}" data-personal-status="${g.id}">
+                      ${statusOpts}
+                    </select>
+                  </td>
+                  <td class="num">${g.actualWeight !== null ? formatWeight(g.actualWeight) : `<span class="weight-src-tag weight-src-unknown">未称重</span>`}</td>
+                  <td class="num">${g.purchasePrice !== null ? formatPrice(g.purchasePrice) : `<span style="color:var(--ink-muted)">未知</span>`}</td>
+                  <td class="num">${g.quantity}</td>
+                  <td style="font-size:12px; color:var(--ink-secondary); max-width:190px;">
+                    ${g.purchaseDate ? `<div>${escapeHTML(g.purchaseDate)}</div>` : ""}
+                    <div>${escapeHTML(g.notes || "—")}</div>
+                  </td>
+                  <td>
+                    <div class="table-row-actions">
+                      <button class="btn btn-outline btn-xs" data-personal-add-trip="${g.id}">+ 加入行程</button>
+                      <button class="btn btn-ghost btn-xs" data-personal-edit="${g.id}">编辑</button>
+                      <button class="btn btn-ghost btn-xs danger-text" data-personal-delete="${g.id}">删除</button>
+                    </div>
+                  </td>
+                </tr>
+              `;
+            })
+            .join("")}
+        </tbody>
+      </table>
+    `;
+
+    const selectAll = document.getElementById("personalSelectAll");
+    if (selectAll) {
+      selectAll.checked = filtered.length > 0 && filtered.every((g) => state.personalSelectedIds.has(g.id));
+      selectAll.addEventListener("change", () => {
+        filtered.forEach((g) => {
+          if (selectAll.checked) state.personalSelectedIds.add(g.id);
+          else state.personalSelectedIds.delete(g.id);
+        });
+        renderPersonalGearView();
+      });
+    }
+  }
+
+  function openPersonalGearModal({ editId = null, catalogGearId = null } = {}) {
+    const form = document.getElementById("customGearForm");
+    const titleEl = document.getElementById("customGearTitle");
+    const submitBtn = document.getElementById("customGearSubmitBtn");
+    const deleteBtn = document.getElementById("deleteCustomGearBtn");
+    const addTripWrap = document.getElementById("alsoAddToTripWrap");
+
+    form.reset();
+    form.elements.editId.value = "";
+    form.elements.catalogGearId.value = "";
+
+    if (editId) {
+      const g = state.personalGear.find((x) => x.id === editId);
+      if (!g) return;
+      titleEl.textContent = "编辑个人装备";
+      submitBtn.textContent = "保存修改";
+      deleteBtn.classList.remove("hidden");
+      addTripWrap.classList.add("hidden");
+
+      form.elements.editId.value = g.id;
+      form.elements.catalogGearId.value = g.gearId || "";
+      form.elements.name.value = g.name;
+      form.elements.brand.value = g.brand;
+      form.elements.category.value = g.category;
+      form.elements.status.value = g.status;
+      form.elements.actualWeight.value = g.actualWeight ?? "";
+      form.elements.purchasePrice.value = g.purchasePrice ?? "";
+      form.elements.quantity.value = g.quantity || 1;
+      form.elements.size.value = g.size || "";
+      form.elements.purchaseDate.value = g.purchaseDate || "";
+      form.elements.defaultCarry.value = g.defaultCarry || "base";
+      form.elements.notes.value = g.notes || "";
+    } else if (catalogGearId) {
+      const cat = findCatalogGearById(catalogGearId);
+      if (!cat) return;
+      titleEl.textContent = `收入我的装备库 · ${cat.name}`;
+      submitBtn.textContent = "保存到我的装备库";
+      deleteBtn.classList.add("hidden");
+      addTripWrap.classList.remove("hidden");
+
+      form.elements.catalogGearId.value = cat.id;
+      form.elements.name.value = cat.name;
+      form.elements.brand.value = cat.brand;
+      form.elements.category.value = cat.category;
+      form.elements.status.value = "owned";
+      form.elements.actualWeight.value = cat.weight?.value ?? "";
+      form.elements.purchasePrice.value = cat.referencePrice ?? "";
+      form.elements.quantity.value = 1;
+      form.elements.size.value = cat.weight?.size || "";
+      form.elements.defaultCarry.value = cat.defaultCarry || "base";
+    } else {
+      titleEl.textContent = "手动添加自定义装备";
+      submitBtn.textContent = "保存到我的装备库";
+      deleteBtn.classList.add("hidden");
+      addTripWrap.classList.remove("hidden");
+      form.elements.status.value = "owned";
+      form.elements.quantity.value = 1;
+    }
+
+    openModal("customGearModal");
+  }
+
+  function handlePersonalGearSubmit(e) {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const editId = String(fd.get("editId") || "").trim();
+    const catalogGearId = String(fd.get("catalogGearId") || "").trim() || null;
+
+    const payload = {
+      name: String(fd.get("name") || "").trim(),
+      brand: String(fd.get("brand") || "").trim(),
+      category: String(fd.get("category") || "accessories"),
+      status: String(fd.get("status") || "owned"),
+      actualWeight: fd.get("actualWeight") === "" ? null : Number(fd.get("actualWeight")),
+      purchasePrice: fd.get("purchasePrice") === "" ? null : Number(fd.get("purchasePrice")),
+      quantity: Number(fd.get("quantity") || 1),
+      size: String(fd.get("size") || "").trim(),
+      purchaseDate: String(fd.get("purchaseDate") || "").trim(),
+      defaultCarry: String(fd.get("defaultCarry") || "base"),
+      notes: String(fd.get("notes") || "").trim()
+    };
+
+    const check = V.validatePersonalGearInput(payload);
+    if (!check.valid) {
+      showToast(`⚠ ${check.errors[0]}`);
+      return;
+    }
+
+    if (editId) {
+      const res = PG.updatePersonalGear(state.personalGear, editId, payload);
+      if (!res.ok) {
+        showToast(`⚠ ${res.error}`);
+        return;
+      }
+      state.personalGear = res.list;
+      saveState();
+      updateStaticCountsAndBadges();
+      closeModal("customGearModal");
+      renderPersonalGearView();
+      renderCatalog();
+      if (state.activeView === "mypack") renderPack();
+      showToast(`已更新个人装备「${res.item.name}」`);
+      return;
+    }
+
+    let created;
+    if (catalogGearId) {
+      const cat = findCatalogGearById(catalogGearId);
+      created = PG.createPersonalGearFromCatalog(cat, payload);
+    } else {
+      created = PG.createCustomPersonalGear(payload);
+    }
+
+    state.personalGear.unshift(created);
+    const alsoAddToTrip = fd.get("alsoAddToTrip") === "on";
+    if (alsoAddToTrip) {
+      const pack = getActivePack();
+      if (pack) {
+        const cat = created.gearId ? findCatalogGearById(created.gearId) : null;
+        pack.items.unshift(
+          PL.makePackItemFromGear({
+            catalogGear: cat,
+            personalGear: created,
+            status: created.status === "owned" ? "ready" : "wishlist"
+          })
+        );
+      }
+    }
+
+    saveState();
+    updateStaticCountsAndBadges();
+    closeModal("customGearModal");
+    renderCatalog();
+    if (state.activeView === "mygear") renderPersonalGearView();
+    if (state.activeView === "mypack") renderPack();
+    showToast(
+      alsoAddToTrip
+        ? `已收录「${created.name}」并加入当前行程`
+        : `已收录「${created.name}」到我的装备库`
+    );
+  }
+
+  function deletePersonalGearById(id) {
+    const g = state.personalGear.find((x) => x.id === id);
+    if (!g) return;
+    if (!confirm(`确定删除个人装备「${g.name}」吗？（已有行程中引用的条目会保留名称快照，不会崩溃）`)) {
+      return;
+    }
+    state.personalGear = PG.deletePersonalGear(state.personalGear, id);
+    state.personalSelectedIds.delete(id);
+    saveState();
+    updateStaticCountsAndBadges();
+    closeModal("customGearModal");
+    renderCatalog();
+    if (state.activeView === "mygear") renderPersonalGearView();
+    if (state.activeView === "mypack") renderPack();
+    showToast(`已删除个人装备「${g.name}」`);
   }
 
   // ---------- Compare Logic ----------
@@ -673,8 +1048,7 @@
   function renderCompareTray() {
     const tray = document.getElementById("compareTray");
     const preview = document.getElementById("comparePreview");
-    // Prune deleted custom gears from compare tray
-    state.compareIds = state.compareIds.filter((id) => Boolean(findGearById(id)));
+    state.compareIds = state.compareIds.filter((id) => Boolean(findCatalogGearById(id)));
     document.getElementById("compareCount").textContent = state.compareIds.length;
 
     if (state.compareIds.length === 0) {
@@ -685,7 +1059,7 @@
     tray.classList.remove("hidden");
     preview.innerHTML = state.compareIds
       .map((id) => {
-        const g = findGearById(id);
+        const g = findCatalogGearById(id);
         if (!g) return "";
         return `
           <span class="compare-chip">
@@ -699,16 +1073,43 @@
   }
 
   function openCompareModal() {
-    state.compareIds = state.compareIds.filter((id) => Boolean(findGearById(id)));
+    state.compareIds = state.compareIds.filter((id) => Boolean(findCatalogGearById(id)));
     if (state.compareIds.length < 2) {
       showToast("请至少选择 2 款装备进行横向对比");
       return;
     }
 
-    const items = state.compareIds.map(findGearById).filter(Boolean);
-    const minWeight = Math.min(...items.map((i) => i.weightG));
-    const pricedItems = items.filter((i) => i.price > 0);
-    const minPrice = pricedItems.length ? Math.min(...pricedItems.map((i) => i.price)) : null;
+    const items = state.compareIds.map(findCatalogGearById).filter(Boolean);
+    const analysis = CMP.analyzeComparison(items);
+
+    const warningsHTML = analysis.warnings
+      .map((w) => `<div class="compare-warning">⚠ ${escapeHTML(w)}</div>`)
+      .join("");
+
+    const savingsHTML = analysis.weightSavings.length
+      ? `
+        <div style="margin-top:8px;">
+          <strong style="font-size:13px;">减重成本分析（以最重款为基准）：</strong>
+          <ul class="savings-list">
+            ${analysis.weightSavings.map((s) => `<li>${escapeHTML(s.summary)}</li>`).join("")}
+          </ul>
+          <p style="margin:6px 0 0; font-size:11.5px; color:var(--ink-muted);">
+            提示：减重成本基于参考参数估算，实际选购仍需综合防护性能、耐磨性与使用场景。
+          </p>
+        </div>`
+      : "";
+
+    const analysisBoxHTML = `
+      <div class="compare-analysis-box">
+        <div class="compare-analysis-kpis">
+          <div class="compare-kpi-chip">对比数量：<strong>${analysis.count} 款</strong></div>
+          <div class="compare-kpi-chip">最低参考价：<strong class="num">${formatPrice(analysis.minPrice)}</strong>${analysis.maxPriceDiff !== null ? `（最大价差 ¥${analysis.maxPriceDiff}）` : ""}</div>
+          <div class="compare-kpi-chip">最轻重量：<strong class="num">${analysis.sameWeightBasis ? formatWeight(analysis.minWeight) : "基准不同不可比"}</strong>${analysis.maxWeightDiff !== null ? `（最大重量差 ${formatWeight(analysis.maxWeightDiff)}）` : ""}</div>
+        </div>
+        ${warningsHTML}
+        ${savingsHTML}
+      </div>
+    `;
 
     const rows = [
       {
@@ -719,53 +1120,73 @@
       {
         label: "参考价",
         render: (g) => {
-          const isBest = minPrice !== null && g.price === minPrice;
-          return `<span class="num ${isBest ? "best-highlight" : ""}">${formatPrice(g.price)}${isBest ? " (最低)" : ""}</span>`;
+          const isBest = analysis.minPrice !== null && g.referencePrice === analysis.minPrice;
+          return `<span class="num ${isBest ? "best-highlight" : ""}">${formatPrice(g.referencePrice)}${isBest ? " (最低)" : ""}</span>`;
         }
       },
       {
-        label: "重量",
-        render: (g) =>
-          `<span class="num ${g.weightG === minWeight ? "best-highlight" : ""}">${formatWeight(g.weightG)}${g.weightG === minWeight ? " (最轻)" : ""}</span>`
+        label: "重量与基准",
+        render: (g) => {
+          const w = g.weight?.value;
+          const isBest = analysis.minWeight !== null && w === analysis.minWeight;
+          const basis = V.WEIGHT_BASIS_LABELS[g.weight?.basis] || "单件";
+          return `<span class="num ${isBest ? "best-highlight" : ""}">${formatWeight(w)} (${escapeHTML(basis)})${isBest ? " (最轻)" : ""}</span>`;
+        }
+      },
+      {
+        label: "产品年份 / 可信度",
+        render: (g) => {
+          const t = V.getTrustStatus(g);
+          return `<div>${g.modelYear || "未注明"}</div><span class="trust-badge ${t.badgeClass}" style="margin-top:4px;">${escapeHTML(t.label)}</span>`;
+        }
       },
       {
         label: "核心面料/结构",
         render: (g) => escapeHTML(g.membrane || "—")
-      },
-      {
-        label: "防水 / 透气",
-        render: (g) => `${escapeHTML(g.waterproof || "—")} / ${escapeHTML(g.breathability || "—")}`
-      },
+      }
+    ];
+
+    // Add category-specific technical spec rows when all compared items share one category (FR-07 6.47)
+    if (analysis.sameCategory) {
+      const specKeys = Array.from(
+        new Set(items.flatMap((g) => Object.keys(g.specs || {})))
+      ).slice(0, 6);
+      specKeys.forEach((key) => {
+        rows.push({
+          label: SPEC_LABELS[key] || key,
+          render: (g) => escapeHTML(formatSpecValue(g.specs?.[key]))
+        });
+      });
+    }
+
+    rows.push(
       {
         label: "适用场景",
         render: (g) =>
           (g.scenarios || []).map((s) => `<span class="scenario-tag">${escapeHTML(s)}</span>`).join(" ")
       },
       {
-        label: "一句话实测",
-        render: (g) => escapeHTML(g.summary || "—")
-      },
-      {
-        label: "选购建议",
-        render: (g) => escapeHTML(g.buyingAdvice || "—")
+        label: "编辑评价",
+        render: (g) => escapeHTML(g.evaluation?.summary || g.summary || "—")
       },
       {
         label: "操作",
         render: (g) =>
-          `<button class="btn btn-sm ${isInActivePack(g.id) ? "btn-in-pack" : "btn-primary"}" data-action="add-pack" data-id="${g.id}">
-            ${isInActivePack(g.id) ? "✓ 已在当前清单" : "+ 加入当前清单"}
+          `<button class="btn btn-sm ${isCatalogInActivePack(g.id) ? "btn-in-pack" : "btn-primary"}" data-action="add-pack" data-id="${g.id}">
+            ${isCatalogInActivePack(g.id) ? "✓ 已在当前行程" : "+ 加入当前行程"}
           </button>`
       }
-    ];
+    );
 
-    const html = `
+    document.getElementById("compareModalBody").innerHTML = `
+      ${analysisBoxHTML}
       <table class="compare-table">
         <tbody>
           ${rows
             .map(
               (r) => `
             <tr>
-              <th>${r.label}</th>
+              <th>${escapeHTML(r.label)}</th>
               ${items.map((g) => `<td>${r.render(g)}</td>`).join("")}
             </tr>`
             )
@@ -773,8 +1194,6 @@
         </tbody>
       </table>
     `;
-
-    document.getElementById("compareModalBody").innerHTML = html;
     openModal("compareModal");
   }
 
@@ -782,97 +1201,49 @@
   function scoreShellForFinder(g, prefs) {
     let score = (g.rating || 4.5) * 10;
     const reasons = [];
+    const p = g.referencePrice || 0;
+    const w = g.weight?.value || 999;
 
-    // Budget fit
-    const p = g.price || 0;
     if (prefs.budget === "under1000") {
-      if (p <= 1000) {
-        score += 35;
-        reasons.push("预算高度契合（千元内）");
-      } else if (p <= 1500) {
-        score += 10;
-        reasons.push("略超千元但耐用度跨级");
-      } else {
-        score -= 35;
-      }
+      if (p <= 1000) { score += 35; reasons.push("预算高度契合（千元内）"); }
+      else if (p <= 1500) { score += 10; reasons.push("略超千元但耐用度跨级"); }
+      else score -= 35;
     } else if (prefs.budget === "1000-2000") {
-      if (p >= 1000 && p <= 2000) {
-        score += 32;
-        reasons.push("稳稳落在 1k–2k 黄金预算带");
-      } else if (p < 1000) {
-        score += 16;
-        reasons.push("低于预算，省钱入门");
-      } else if (p <= 2700) {
-        score += 5;
-      } else {
-        score -= 22;
-      }
+      if (p >= 1000 && p <= 2000) { score += 32; reasons.push("稳稳落在 1k–2k 黄金预算带"); }
+      else if (p < 1000) { score += 16; reasons.push("低于预算，省钱入门"); }
+      else if (p <= 2700) score += 5;
+      else score -= 22;
     } else if (prefs.budget === "2000-3500") {
-      if (p >= 1800 && p <= 3500) {
-        score += 30;
-        reasons.push("中高端性能与价格平衡");
-      } else if (p < 1800) {
-        score += 14;
-      } else {
-        score -= 10;
-      }
-    } else {
-      if (p >= 2500) {
-        score += 20;
-        reasons.push("预算充足可一步到位");
-      }
+      if (p >= 1800 && p <= 3500) { score += 30; reasons.push("中高端性能与价格平衡"); }
+      else if (p < 1800) score += 14;
+      else score -= 10;
+    } else if (p >= 2500) {
+      score += 20; reasons.push("预算充足可一步到位");
     }
 
-    // Scene fit
     const trailIds = g.trails || [];
     const scenarioText = (g.scenarios || []).join(" ");
     if (prefs.scene === "light") {
-      if (trailIds.includes("hutiaoxia")) {
-        score += 22;
-        reasons.push("适配虎跳峡/轻装客栈节奏");
-      }
-      if (g.weightG <= 350) score += 12;
+      if (trailIds.includes("hutiaoxia")) { score += 22; reasons.push("适配虎跳峡/轻装客栈节奏"); }
+      if (w <= 350) score += 12;
     } else if (prefs.scene === "ridge") {
-      if (trailIds.includes("wugongshan")) {
-        score += 24;
-        reasons.push("经得住武功山山脊大风与雷阵雨");
-      }
+      if (trailIds.includes("wugongshan")) { score += 24; reasons.push("经得住武功山山脊大风与雷阵雨"); }
       if (/3L/i.test(g.membrane || "")) score += 10;
     } else if (prefs.scene === "alpine") {
-      if (trailIds.includes("yubeng")) {
-        score += 26;
-        reasons.push("胜任雨崩/高海拔恶劣天气");
-      }
+      if (trailIds.includes("yubeng")) { score += 26; reasons.push("胜任雨崩/高海拔恶劣天气"); }
       if (/高海拔|雪山|重装/.test(scenarioText)) score += 14;
     }
 
-    // Priority fit
     if (prefs.priority === "lightweight") {
-      if (g.weightG <= 280) {
-        score += 28;
-        reasons.push(`仅 ${g.weightG}g，轻量好收纳`);
-      } else if (g.weightG <= 360) {
-        score += 16;
-        reasons.push(`${g.weightG}g 轻量表现优秀`);
-      }
+      if (w <= 280) { score += 28; reasons.push(`仅 ${w}g，轻量好收纳`); }
+      else if (w <= 360) { score += 16; reasons.push(`${w}g 轻量表现优秀`); }
     } else if (prefs.priority === "breathable") {
-      if (/极高|动态透气|空气可穿透/.test(g.breathability || "")) {
-        score += 30;
-        reasons.push("爬升主动透气体感突出");
-      } else if (/腋下拉链/.test(g.breathability || "")) {
-        score += 14;
-        reasons.push("带腋下拉链方便散热");
-      }
+      if (/极高|动态透气|空气可穿透/.test(g.breathability || "")) { score += 30; reasons.push("爬升主动透气体感突出"); }
+      else if (/腋下拉链/.test(g.breathability || "")) { score += 14; reasons.push("带腋下拉链方便散热"); }
     } else if (prefs.priority === "durable") {
-      if (/75D|50D|40D/.test(g.membrane || "") || /耐磨|重装/.test(scenarioText)) {
-        score += 28;
-        reasons.push("高旦数 3L 面料耐磨扛造");
-      }
+      if (/75D|50D|40D/.test(g.membrane || "") || /耐磨|重装/.test(scenarioText)) { score += 28; reasons.push("高旦数 3L 面料耐磨扛造"); }
     } else if (prefs.priority === "value") {
-      if (p <= 1850 && g.rating >= 4.5) {
-        score += 26;
-        reasons.push("同价位配置与口碑性价比拉满");
-      }
+      if (p <= 1850 && g.rating >= 4.5) { score += 26; reasons.push("同价位配置与口碑性价比拉满"); }
       if (/通勤|性价比/.test(scenarioText)) score += 12;
     }
 
@@ -888,7 +1259,7 @@
       });
     });
 
-    const shells = window.OUTDOOR_DATA.gears.filter((g) => g.category === "shell");
+    const shells = catalogGears.filter((g) => g.category === "shell");
     const ranked = shells
       .map((g) => scoreShellForFinder(g, state.finder))
       .sort((a, b) => b.score - a.score)
@@ -904,13 +1275,13 @@
         ${ranked
           .map((item, idx) => {
             const g = item.gear;
-            const inPack = isInActivePack(g.id);
+            const inPack = isCatalogInActivePack(g.id);
             const rankLabels = ["首选推荐", "强力备选", "差异化之选"];
             return `
               <div class="finder-card ${idx === 0 ? "finder-card-top" : ""}">
                 <div class="finder-card-head">
                   <span class="finder-rank">${rankLabels[idx]}</span>
-                  <span class="num finder-meta">${formatPrice(g.price)} · ${formatWeight(g.weightG)}</span>
+                  <span class="num finder-meta">${formatPrice(g.referencePrice)} · ${formatWeight(g.weight?.value)}</span>
                 </div>
                 <div class="finder-media-row">
                   ${gearPhotoHTML(g, "finder")}
@@ -925,7 +1296,7 @@
                 <div class="finder-card-actions">
                   <button type="button" class="btn btn-ghost btn-xs" data-action="detail" data-id="${g.id}">查看详情</button>
                   <button type="button" class="btn btn-xs ${inPack ? "btn-in-pack" : "btn-primary"}" data-action="add-pack" data-id="${g.id}">
-                    ${inPack ? "✓ 已在当前清单" : "+ 加入清单"}
+                    ${inPack ? "✓ 已在行程" : "+ 加入行程"}
                   </button>
                 </div>
               </div>
@@ -944,7 +1315,7 @@
     });
   }
 
-  // ---------- Concrete 3D Terrain Sandbox Controller ----------
+  // ---------- 3D Terrain & 3D Backpack Controllers ----------
   function renderTerrainTrailPills() {
     const wrap = document.getElementById("terrainTrailPills");
     if (!wrap) return;
@@ -984,7 +1355,7 @@
 
     const card = document.getElementById("terrainWaypointCard");
     if (card) {
-      const focusGears = (wp.focusGears || []).map(findGearById).filter(Boolean);
+      const focusGears = (wp.focusGears || []).map(findCatalogGearById).filter(Boolean);
       card.innerHTML = `
         <div class="hud-wp-head">
           <div>
@@ -1008,7 +1379,7 @@
                 (g) => `
               <button type="button" class="hud-gear-chip" data-action="detail" data-id="${g.id}">
                 <span>${escapeHTML(g.name)}</span>
-                <small>${formatWeight(g.weightG)}</small>
+                <small>${formatWeight(g.weight?.value)}</small>
               </button>`
               )
               .join("")}
@@ -1018,25 +1389,51 @@
     }
   }
 
+  let webglSupportedCache = null;
+  function isWebGLAvailable() {
+    if (webglSupportedCache !== null) return webglSupportedCache;
+    try {
+      const c = document.createElement("canvas");
+      webglSupportedCache = Boolean(c.getContext("webgl") || c.getContext("experimental-webgl"));
+    } catch {
+      webglSupportedCache = false;
+    }
+    return webglSupportedCache;
+  }
+
   function ensureTerrainViewer() {
-    if (!window.TrailGear3D) return;
     renderTerrainTrailPills();
+    const trail =
+      window.OUTDOOR_DATA.trails.find((t) => t.id === state.activeTerrainTrailId) ||
+      window.OUTDOOR_DATA.trails[0];
     const canvas = document.getElementById("trailTerrainCanvas");
     if (!canvas) return;
+
+    if (!isWebGLAvailable() || !window.TrailGear3D) {
+      const wrap = canvas.parentElement;
+      if (wrap && trail) {
+        const wps = trail.topo?.waypoints || [];
+        wrap.innerHTML = `
+          <div class="webgl-fallback-card">
+            <h4>⛰ 文字降级视图 · ${escapeHTML(trail.title)}</h4>
+            <p>当前浏览器未启用 WebGL，已自动降级为线路海拔节点概览（不影响右侧交互与清单导入）：</p>
+            <ul style="margin:0;padding-left:18px;font-size:13px;color:#dce8e1;">
+              ${wps.map((wp) => `<li><strong>${escapeHTML(wp.name)}</strong>（海拔 ${wp.altM}m · ${escapeHTML(wp.temp)}）— ${escapeHTML(wp.gearAction)}</li>`).join("")}
+            </ul>
+          </div>`;
+        renderTerrainHud(0, 0);
+      }
+      return;
+    }
+
     if (!terrainViewer) {
       terrainViewer = window.TrailGear3D.createTrailTerrainViewer(canvas, {
         onWaypointChange: (wpIdx, progress) => renderTerrainHud(wpIdx, progress)
       });
     }
-    const trail =
-      window.OUTDOOR_DATA.trails.find((t) => t.id === state.activeTerrainTrailId) ||
-      window.OUTDOOR_DATA.trails[0];
-    if (trail) {
-      terrainViewer.setTrail(trail);
-    }
+    if (trail) terrainViewer.setTrail(trail);
   }
 
-  // ---------- Concrete 3D Backpack Packing Controller ----------
   function renderPack3dHud(analysis) {
     const hud = document.getElementById("pack3dHud");
     if (!hud || !window.TrailGear3D) return;
@@ -1064,11 +1461,7 @@
               <span class="num zone-weight">${formatWeight(w)}</span>
             </div>
             <div class="zone-card-items">
-              ${
-                items.length
-                  ? items.map((r) => escapeHTML(r.gear.name.split(" ")[0])).join(" · ")
-                  : "暂无装填"
-              }
+              ${items.length ? items.map((r) => escapeHTML(r.gear.name.split(" ")[0])).join(" · ") : "暂无装填"}
             </div>
           </button>`;
       })
@@ -1080,27 +1473,21 @@
         : `<div class="hud-rule-tip"><strong>打包法则：</strong>点击下方任意仓位可在 3D 背包中单独高亮该层装备，也可切换「爆炸拆解」查看内部排布。</div>`;
 
     const wornSummary = analysis.wornList.length
-      ? `<div class="hud-worn-note">穿戴在身（不入包）：${analysis.wornList.map((r) => `${escapeHTML(r.gear.name)} (${formatWeight(r.gear.weightG * r.qty)})`).join("、")}</div>`
+      ? `<div class="hud-worn-note">穿戴在身（不入包）：${analysis.wornList.map((r) => `${escapeHTML(r.gear.name)} (${formatWeight((r.gear.weightG || 0) * r.qty)})`).join("、")}</div>`
       : "";
 
     hud.innerHTML = `
       <div class="hud-balance-box ${st.cls}">
         <div class="hud-balance-head">
           <strong>${st.title}</strong>
-          <span class="num">背负模拟 ${(analysis.totalPackedG / 1000).toFixed(2)} kg</span>
+          <span class="num">包内模拟 ${(analysis.totalPackedG / 1000).toFixed(2)} kg</span>
         </div>
         <p>${escapeHTML(analysis.balanceMsg)}</p>
       </div>
-
       ${focusRule}
-
       <div class="zone-grid-head">
         <span>按仓位高亮透视</span>
-        ${
-          state.pack3dZone !== "all"
-            ? `<button type="button" class="btn btn-ghost btn-xs" data-pack3d-zone="all">显示全部仓位</button>`
-            : ""
-        }
+        ${state.pack3dZone !== "all" ? `<button type="button" class="btn btn-ghost btn-xs" data-pack3d-zone="all">显示全部仓位</button>` : ""}
       </div>
       <div class="zone-grid">${zoneButtons}</div>
       ${wornSummary}
@@ -1108,20 +1495,31 @@
   }
 
   function ensurePack3DViewer() {
-    if (!window.TrailGear3D) return;
     const canvas = document.getElementById("pack3dCanvas");
     if (!canvas) return;
+    const m = computeActivePackMetrics();
+    if (!isWebGLAvailable() || !window.TrailGear3D) {
+      const wrap = canvas.parentElement;
+      if (wrap) {
+        wrap.innerHTML = `
+          <div class="webgl-fallback-card">
+            <h4>🎒 背包打包降级视图</h4>
+            <p>当前环境不支持 WebGL 3D 渲染，已自动切换为文字重量概览：基础重量 ${W.formatKg(m.baseWeightG)} · 出发负重 ${W.formatKg(m.packWeightG)}。</p>
+          </div>`;
+      }
+      return;
+    }
     if (!pack3dViewer) {
       pack3dViewer = window.TrailGear3D.createPack3DViewer(canvas, {
         onAnalysisUpdate: (analysis) => renderPack3dHud(analysis),
-        onGearClick: (gearId) => openDetailModal(gearId)
+        onGearClick: (gearId) => {
+          if (findCatalogGearById(gearId)) openDetailModal(gearId);
+        }
       });
     }
-    const pack = getActivePack();
-    const m = computePackMetrics(pack);
     pack3dViewer.setViewMode(state.pack3dMode);
     pack3dViewer.setActiveZone(state.pack3dZone);
-    pack3dViewer.setPackRows(m.rows);
+    pack3dViewer.setPackRows(m.activeRows);
   }
 
   // ---------- Trail Guides Rendering ----------
@@ -1139,12 +1537,13 @@
     container.innerHTML = window.OUTDOOR_DATA.trails
       .map((trail) => {
         const { gearIds, variant } = getTrailActiveGearIds(trail);
-        const gears = gearIds.map(findGearById).filter(Boolean);
+        const gears = gearIds.map(findCatalogGearById).filter(Boolean);
         const baseWeight = gears
           .filter((g) => (g.defaultCarry || "base") === "base")
-          .reduce((s, g) => s + g.weightG, 0);
-        const totalWeight = gears.reduce((s, g) => s + g.weightG, 0);
-        const totalPrice = gears.reduce((s, g) => s + (g.price || 0), 0);
+          .reduce((s, g) => s + (g.weight?.value || 0), 0);
+        const totalWeight = gears.reduce((s, g) => s + (g.weight?.value || 0), 0);
+        const totalPrice = gears.reduce((s, g) => s + (g.referencePrice || 0), 0);
+        const ownedMatchCount = gears.filter((g) => getOwnedCountForCatalog(g.id) > 0).length;
 
         const variantSwitcher = trail.variants?.length
           ? `
@@ -1174,15 +1573,16 @@
                   <span class="meta-chip">${escapeHTML(trail.distance)}</span>
                   <span class="meta-chip">推荐季节：${escapeHTML(trail.season)}</span>
                   <span class="meta-chip meta-chip-warn">⚠ ${escapeHTML(trail.weatherAlert)}</span>
+                  ${ownedMatchCount > 0 ? `<span class="meta-chip" style="background:var(--ok-soft);color:var(--ok);border-color:#c2e3d0;">✓ 已匹配你的装备 ${ownedMatchCount}/${gears.length}</span>` : ""}
                 </div>
               </div>
               <div class="trail-import-col">
                 <div class="trail-import-btns">
                   <button class="btn btn-primary btn-sm" data-import-trail="${trail.id}" data-import-mode="new">
-                    导入为独立清单 (${gears.length}件)
+                    创建独立行程 (${gears.length}件)
                   </button>
                   <button class="btn btn-outline btn-sm" data-import-trail="${trail.id}" data-import-mode="merge">
-                    合并到当前清单
+                    合并到当前行程
                   </button>
                 </div>
                 <span style="font-size:12px; color:var(--ink-muted);" class="num">
@@ -1194,24 +1594,25 @@
             ${variantSwitcher}
 
             <div class="trail-author-note">
-              <strong>真实上山心得：</strong>${escapeHTML(trail.authorNote)}
+              <strong>线路配装思路：</strong>${escapeHTML(trail.authorNote)}
             </div>
 
             <div class="trail-gear-grid">
               ${gears
-                .map(
-                  (g) => `
-                <div class="trail-gear-mini" data-action="detail" data-id="${g.id}">
-                  <div class="brand-inline-cell">
-                    ${gearPhotoHTML(g, "mini")}
-                    <div class="trail-gear-meta">
-                      <strong>${escapeHTML(g.name)}</strong>
-                      <small class="inline-brand-meta">${brandLogo(g.brand, "xs")}<span>${escapeHTML(g.brand)} · ${escapeHTML(getCategoryLabel(g.category))}</span></small>
-                    </div>
-                  </div>
-                  <span class="trail-gear-weight">${formatWeight(g.weightG)}</span>
-                </div>`
-                )
+                .map((g) => {
+                  const isOwned = getOwnedCountForCatalog(g.id) > 0;
+                  return `
+                    <div class="trail-gear-mini" data-action="detail" data-id="${g.id}">
+                      <div class="brand-inline-cell">
+                        ${gearPhotoHTML(g, "mini")}
+                        <div class="trail-gear-meta">
+                          <strong>${escapeHTML(g.name)} ${isOwned ? `<span class="tag-owned">已有</span>` : ""}</strong>
+                          <small class="inline-brand-meta">${brandLogo(g.brand, "xs")}<span>${escapeHTML(g.brand)} · ${escapeHTML(getCategoryLabel(g.category))}</span></small>
+                        </div>
+                      </div>
+                      <span class="trail-gear-weight">${formatWeight(g.weight?.value)}</span>
+                    </div>`;
+                })
                 .join("")}
             </div>
 
@@ -1224,102 +1625,276 @@
       .join("");
   }
 
+  // ---------- Sprint 3: Trip Management, Merge Conflict & Dynamic Weight (FR-04 / FR-05) ----------
+  function initiateMergeIntoActivePack(incomingItems, sourceLabel) {
+    const pack = getActivePack();
+    if (!pack || !incomingItems.length) return;
+
+    const { nonConflicts, conflicts } = PL.detectMergeConflicts(pack, incomingItems);
+    if (conflicts.length === 0) {
+      const updated = PL.applyMergeResolutions(pack, nonConflicts, [], {});
+      const idx = state.packs.findIndex((p) => p.id === pack.id);
+      state.packs[idx] = updated;
+      saveState();
+      updateStaticCountsAndBadges();
+      renderCatalog();
+      renderPack();
+      showToast(`已将 ${nonConflicts.length} 件装备合并到「${pack.name}」`);
+      return;
+    }
+
+    // Open interactive conflict resolution modal (FR-04 6.26: never silently duplicate/overwrite)
+    state.pendingMerge = { packId: pack.id, nonConflicts, conflicts, sourceLabel };
+    const body = document.getElementById("mergeConflictBody");
+    body.innerHTML = `
+      <p style="margin:0 0 12px; font-size:13.5px; color:var(--ink-secondary);">
+        将「${escapeHTML(sourceLabel)}」合并到「${escapeHTML(pack.name)}」时，发现 <strong>${conflicts.length}</strong> 项重复装备（另有 ${nonConflicts.length} 项无冲突将直接加入）。请选择每项的处理方式：
+      </p>
+      <div id="mergeConflictRows">
+        ${conflicts
+          .map(
+            ({ existing, incoming }) => `
+          <div class="conflict-item">
+            <div>
+              <strong>${escapeHTML(incoming.nameSnapshot)}</strong>
+              <div style="font-size:12px; color:var(--ink-muted);">
+                当前清单已有：数量 ×${existing.qty} · 状态 ${escapeHTML(V.PACK_ITEM_STATUS_LABELS[existing.status] || existing.status)}${existing.overrideWeightG ? ` · 手动重 ${existing.overrideWeightG}g` : ""}
+              </div>
+            </div>
+            <select class="status-select" data-conflict-id="${escapeHTML(incoming.id)}">
+              <option value="keep" selected>保留现有（不覆盖手动修改）</option>
+              <option value="increment">增加数量 (+${incoming.qty || 1})</option>
+              <option value="replace">替换为新导入项</option>
+            </select>
+          </div>`
+          )
+          .join("")}
+      </div>
+      <div class="form-actions" style="margin-top:14px;">
+        <button type="button" class="btn btn-ghost" data-close="mergeConflictModal">取消合并</button>
+        <button type="button" class="btn btn-primary" id="confirmMergeBtn">确认并应用合并</button>
+      </div>
+    `;
+
+    document.getElementById("confirmMergeBtn").addEventListener("click", () => {
+      if (!state.pendingMerge) return;
+      const resolutions = {};
+      body.querySelectorAll("[data-conflict-id]").forEach((sel) => {
+        resolutions[sel.dataset.conflictId] = sel.value;
+      });
+      const idx = state.packs.findIndex((p) => p.id === state.pendingMerge.packId);
+      if (idx >= 0) {
+        state.packs[idx] = PL.applyMergeResolutions(
+          state.packs[idx],
+          state.pendingMerge.nonConflicts,
+          state.pendingMerge.conflicts,
+          resolutions
+        );
+      }
+      state.pendingMerge = null;
+      saveState();
+      updateStaticCountsAndBadges();
+      closeModal("mergeConflictModal");
+      renderCatalog();
+      switchView("mypack");
+      showToast("合并完成，已按你的选择处理重复装备");
+    });
+
+    openModal("mergeConflictModal");
+  }
+
   function importTrailToPack(trailId, mode = "new") {
     const trail = window.OUTDOOR_DATA.trails.find((t) => t.id === trailId);
     if (!trail) return;
-
     const { gearIds, variant } = getTrailActiveGearIds(trail);
-    const shortTitle = trail.title.split("（")[0];
-    const variantSuffix = variant ? `·${variant.label.split("（")[0]}` : "";
-    const packName = `${shortTitle}${variantSuffix}`;
+    const catalogMap = getCatalogMap();
 
     if (mode === "new") {
-      const newPack = {
-        id: `pack-${Date.now()}`,
-        name: packName,
-        trailId: trail.id,
-        items: gearIds.map((gearId) => ({
-          gearId,
-          qty: 1,
-          status: "wishlist",
-          carryType: inferDefaultCarry(gearId, state.customGears)
-        }))
-      };
-      state.packs.push(newPack);
-      state.activePackId = newPack.id;
+      const newTrip = PL.createTripFromTrail(trail, variant, catalogMap, state.personalGear);
+      state.packs.push(newTrip);
+      state.activePackId = newTrip.id;
       saveState();
       updateStaticCountsAndBadges();
-      showToast(`已创建专属行程清单「${packName}」（${gearIds.length} 件装备）`);
+      const matchedOwned = newTrip.items.filter((i) => Boolean(i.personalGearId)).length;
+      showToast(
+        matchedOwned > 0
+          ? `已创建行程「${newTrip.name}」（自动匹配 ${matchedOwned} 件你已拥有的装备）`
+          : `已创建独立行程「${newTrip.name}」（${newTrip.items.length} 件装备）`
+      );
       switchView("mypack");
       return;
     }
 
-    const pack = getActivePack();
-    if (!pack) return;
-    let addedCount = 0;
-    gearIds.forEach((gearId) => {
-      if (!pack.items.some((i) => i.gearId === gearId)) {
-        pack.items.push({
-          gearId,
-          qty: 1,
-          status: "wishlist",
-          carryType: inferDefaultCarry(gearId, state.customGears)
-        });
-        addedCount++;
-      }
-    });
-
-    saveState();
-    updateStaticCountsAndBadges();
-    showToast(
-      addedCount > 0
-        ? `已将 ${addedCount} 件装备合并到「${pack.name}」`
-        : `该线路装备均已在「${pack.name}」中`
-    );
-    switchView("mypack");
+    const incomingItems = PL.buildTrailPackItems(gearIds, catalogMap, state.personalGear);
+    initiateMergeIntoActivePack(incomingItems, trail.title.split("（")[0]);
   }
 
-  // ---------- My Pack & Multi-Pack Logic ----------
-  function addToPack(gearId, status = "wishlist", carryTypeOverride = null) {
+  function addCatalogGearToActivePack(gearId) {
+    const cat = findCatalogGearById(gearId);
+    if (!cat) return;
+    const ownedPersonal = PG.findOwnedInstanceByGearId(state.personalGear, gearId);
+    const item = PL.makePackItemFromGear({ catalogGear: cat, personalGear: ownedPersonal });
+    initiateMergeIntoActivePack([item], cat.name);
+  }
+
+  function addPersonalGearsToActivePack(personalIds) {
+    const pMap = getPersonalMap();
+    const cMap = getCatalogMap();
+    const items = [];
+    personalIds.forEach((pid) => {
+      const pg = pMap.get(pid);
+      if (!pg) return;
+      const cat = pg.gearId ? cMap.get(pg.gearId) : null;
+      items.push(
+        PL.makePackItemFromGear({
+          catalogGear: cat,
+          personalGear: pg,
+          qty: 1,
+          status: pg.status === "owned" ? "ready" : "wishlist"
+        })
+      );
+    });
+    if (!items.length) return;
+    initiateMergeIntoActivePack(items, `个人装备 (${items.length} 件)`);
+  }
+
+  function openTripPickerModal({ mode = "add", replaceItemId = null } = {}) {
     const pack = getActivePack();
     if (!pack) return;
-    const existing = pack.items.find((i) => i.gearId === gearId);
-    if (existing) {
-      showToast(`该装备已在「${pack.name}」中，可在清单页调整数量`);
-      return;
+    state.pendingPicker = { mode, replaceItemId };
+    document.getElementById("tripPickerTitle").textContent =
+      mode === "replace" ? "选择替代装备（优先推荐已拥有）" : `添加装备到「${pack.name}」`;
+
+    const ownedPersonal = state.personalGear.filter((g) => g.status === "owned");
+    const body = document.getElementById("tripPickerBody");
+
+    body.innerHTML = `
+      <div class="search-box" style="margin-bottom:10px;">
+        <span class="search-icon" aria-hidden="true">⌕</span>
+        <input type="text" id="tripPickerSearch" placeholder="搜索个人装备或公共装备库..." />
+      </div>
+      <div id="tripPickerResults"></div>
+    `;
+
+    function renderPickerResults(kw = "") {
+      const q = kw.trim().toLowerCase();
+      const pFiltered = ownedPersonal.filter((g) =>
+        !q || `${g.name} ${g.brand} ${g.size}`.toLowerCase().includes(q)
+      );
+      const cFiltered = catalogGears.filter((g) =>
+        !q || `${g.name} ${g.brand} ${getCategoryLabel(g.category)}`.toLowerCase().includes(q)
+      );
+
+      document.getElementById("tripPickerResults").innerHTML = `
+        <div class="picker-section-title">★ 我的已拥有装备（优先复用 · ${pFiltered.length} 件）</div>
+        ${
+          pFiltered.length
+            ? `<div class="picker-grid">
+                ${pFiltered
+                  .map(
+                    (g) => `
+                  <button type="button" class="picker-item" data-pick-personal="${g.id}">
+                    <div class="brand-inline-cell">
+                      ${gearPhotoHTML(g, "mini")}
+                      <div>
+                        <strong style="font-size:13px;">${escapeHTML(g.name)}</strong>
+                        <div style="font-size:11.5px;color:var(--ink-muted);">${escapeHTML(g.brand)}${g.size ? ` · ${escapeHTML(g.size)}` : ""}</div>
+                      </div>
+                    </div>
+                    <span class="num" style="font-size:12px;color:var(--ok);font-weight:600;">${formatWeight(g.actualWeight)}</span>
+                  </button>`
+                  )
+                  .join("")}
+              </div>`
+            : `<p style="font-size:12.5px;color:var(--ink-muted);margin:0 0 8px;">暂无匹配的已拥有个人装备</p>`
+        }
+
+        <div class="picker-section-title">公共装备库（${cFiltered.length} 件）</div>
+        <div class="picker-grid">
+          ${cFiltered
+            .map(
+              (g) => `
+            <button type="button" class="picker-item" data-pick-catalog="${g.id}">
+              <div class="brand-inline-cell">
+                ${gearPhotoHTML(g, "mini")}
+                <div>
+                  <strong style="font-size:13px;">${escapeHTML(g.name)}</strong>
+                  <div style="font-size:11.5px;color:var(--ink-muted);">${escapeHTML(g.brand)}</div>
+                </div>
+              </div>
+              <span class="num" style="font-size:12px;color:var(--primary);font-weight:600;">${formatWeight(g.weight?.value)}</span>
+            </button>`
+            )
+            .join("")}
+        </div>
+      `;
     }
-    const carryType = carryTypeOverride || inferDefaultCarry(gearId, state.customGears);
-    pack.items.push({ gearId, qty: 1, status, carryType });
-    saveState();
-    updateStaticCountsAndBadges();
-    renderCatalog();
-    showToast(`已加入「${pack.name}」`);
+
+    renderPickerResults("");
+    document.getElementById("tripPickerSearch").addEventListener("input", (e) => {
+      renderPickerResults(e.target.value);
+    });
+
+    body.onclick = (e) => {
+      const pBtn = e.target.closest("[data-pick-personal]");
+      const cBtn = e.target.closest("[data-pick-catalog]");
+      if (!pBtn && !cBtn) return;
+
+      const pMap = getPersonalMap();
+      const cMap = getCatalogMap();
+      let newItem;
+      if (pBtn) {
+        const pg = pMap.get(pBtn.dataset.pickPersonal);
+        const cat = pg?.gearId ? cMap.get(pg.gearId) : null;
+        newItem = PL.makePackItemFromGear({ catalogGear: cat, personalGear: pg, status: "ready" });
+      } else {
+        const cat = cMap.get(cBtn.dataset.pickCatalog);
+        const owned = PG.findOwnedInstanceByGearId(state.personalGear, cat.id);
+        newItem = PL.makePackItemFromGear({ catalogGear: cat, personalGear: owned });
+      }
+
+      closeModal("tripPickerModal");
+      if (state.pendingPicker?.mode === "replace" && state.pendingPicker.replaceItemId) {
+        const idx = pack.items.findIndex((i) => i.id === state.pendingPicker.replaceItemId);
+        if (idx >= 0) {
+          pack.items[idx] = {
+            ...newItem,
+            id: pack.items[idx].id,
+            carryType: pack.items[idx].carryType
+          };
+          saveState();
+          updateStaticCountsAndBadges();
+          renderPack();
+          showToast(`已替换为「${newItem.nameSnapshot}」`);
+        }
+      } else {
+        initiateMergeIntoActivePack([newItem], newItem.nameSnapshot);
+      }
+      state.pendingPicker = null;
+    };
+
+    openModal("tripPickerModal");
   }
 
   function createNewPack() {
-    const name = prompt("给新的行程清单起个名字（例如：国庆雨崩轻装、周末清凉峰）：", `新行程清单 ${state.packs.length + 1}`);
+    const name = prompt("给新的徒步行程起个名字（例如：国庆武功山露营、周末清凉峰）：", `新行程 ${state.packs.length + 1}`);
     if (name === null) return;
     const trimmed = name.trim();
     if (!trimmed) return;
 
-    const newPack = {
-      id: `pack-${Date.now()}`,
-      name: trimmed,
-      trailId: null,
-      items: []
-    };
+    const newPack = PL.createTripPack({ name: trimmed });
     state.packs.push(newPack);
     state.activePackId = newPack.id;
     saveState();
     updateStaticCountsAndBadges();
     renderPack();
-    showToast(`已新建行程清单「${trimmed}」`);
+    showToast(`已新建行程「${trimmed}」`);
   }
 
   function renameActivePack() {
     const pack = getActivePack();
     if (!pack) return;
-    const name = prompt("输入新的清单名称：", pack.name);
+    const name = prompt("输入新的行程名称：", pack.name);
     if (name === null) return;
     const trimmed = name.trim();
     if (!trimmed) return;
@@ -1332,28 +1907,23 @@
   function duplicateActivePack() {
     const pack = getActivePack();
     if (!pack) return;
-    const copy = {
-      id: `pack-${Date.now()}`,
-      name: `${pack.name} (副本)`,
-      trailId: pack.trailId,
-      items: pack.items.map((i) => ({ ...i }))
-    };
+    const copy = PL.duplicateTripPack(pack);
     state.packs.push(copy);
     state.activePackId = copy.id;
     saveState();
     updateStaticCountsAndBadges();
     renderPack();
-    showToast(`已复制行程清单「${copy.name}」`);
+    showToast(`已复制行程「${copy.name}」`);
   }
 
   function deleteActivePack() {
     if (state.packs.length <= 1) {
-      showToast("至少保留一个行程清单，如需重置请点「清空装备」");
+      showToast("至少保留一个行程，如需重置请点「清空装备」");
       return;
     }
     const pack = getActivePack();
     if (!pack) return;
-    if (!confirm(`确定要删除行程清单「${pack.name}」吗？（自定义收录的装备会保留在装备库中）`)) return;
+    if (!confirm(`确定要删除行程「${pack.name}」吗？（不会影响你的个人装备库）`)) return;
 
     state.packs = state.packs.filter((p) => p.id !== pack.id);
     state.activePackId = state.packs[0].id;
@@ -1368,7 +1938,9 @@
     const wrap = document.getElementById("packTabs");
     wrap.innerHTML = state.packs
       .map((p) => {
-        const count = p.items.reduce((s, i) => s + i.qty, 0);
+        const count = (p.items || [])
+          .filter((i) => i.status !== "excluded")
+          .reduce((s, i) => s + (i.qty || 1), 0);
         const active = p.id === state.activePackId ? "active" : "";
         return `
           <button class="pack-tab ${active}" data-switch-pack="${p.id}">
@@ -1378,31 +1950,143 @@
       })
       .join("");
 
-    const delBtn = document.getElementById("deletePackBtn");
-    delBtn.disabled = state.packs.length <= 1;
+    document.getElementById("deletePackBtn").disabled = state.packs.length <= 1;
+  }
+
+  function syncTripMetaAndConsumablesUI(pack, m) {
+    document.getElementById("tripDateInput").value = pack.tripDate || "";
+    document.getElementById("tripDaysInput").value = pack.days || 2;
+    document.getElementById("tripLodgingInput").value = pack.lodging || "camp";
+    document.getElementById("tripTargetKgInput").value = pack.targetWeightG
+      ? Number((pack.targetWeightG / 1000).toFixed(2))
+      : 8;
+    document.getElementById("tripMinTempInput").value = pack.minTempC ?? "";
+    document.getElementById("tripMaxTempInput").value = pack.maxTempC ?? "";
+    document.getElementById("tripRainInput").value = pack.rainRisk || "medium";
+    document.getElementById("tripWindInput").value = pack.windLevel || "medium";
+    document.getElementById("tripNotesInput").value = pack.notes || "";
+
+    const tempStr =
+      pack.minTempC !== null && pack.minTempC !== undefined
+        ? `${pack.minTempC}°C${pack.maxTempC !== null && pack.maxTempC !== undefined ? `～${pack.maxTempC}°C` : ""}`
+        : "温度未设";
+    document.getElementById("tripMetaBrief").textContent =
+      `${pack.tripDate || "未定日期"} · ${pack.days || 2} 天 · ${LODGING_LABELS[pack.lodging] || "露营"} · ${tempStr}`;
+
+    const c = pack.consumables || { waterMl: 0, foodG: 0, fuelG: 0, otherG: 0 };
+    document.getElementById("consWaterMl").value = c.waterMl || 0;
+    document.getElementById("consFoodG").value = c.foodG || 0;
+    document.getElementById("consFuelG").value = c.fuelG || 0;
+    document.getElementById("consOtherG").value = c.otherG || 0;
+    document.getElementById("quickConsumablesTotal").textContent = `小计 ${formatWeight(m.quickConsumables.totalG)}`;
+  }
+
+  function renderTripRequirementsCard(pack, m) {
+    const card = document.getElementById("tripRequirementsCard");
+    if (!card || !REQ) return;
+
+    const report = REQ.evaluateTripRequirements(pack, m, state.personalGear, getCatalogMap());
+    const visibleItems = report.results.filter((r) => r.applicable);
+
+    card.innerHTML = `
+      <div class="req-header">
+        <div>
+          <h3>装备缺失与安全检查 · 准备进度 <span class="num" style="color:var(--primary);">${report.readinessPct}%</span></h3>
+        </div>
+        <div class="req-summary-pills">
+          <span class="meta-chip">必需满足 ${report.requiredSatisfied}/${report.requiredTotal}</span>
+          ${report.requiredMissingCount > 0 ? `<span class="meta-chip meta-chip-warn">缺少必需 ${report.requiredMissingCount} 项</span>` : ""}
+          ${report.requiredConfirmCount > 0 ? `<span class="meta-chip meta-chip-warn">待确认/待购 ${report.requiredConfirmCount} 项</span>` : ""}
+          <span class="meta-chip">推荐 ${report.recommendedSatisfied}/${report.recommendedTotal}</span>
+        </div>
+      </div>
+      <div class="req-progress-track">
+        <div class="req-progress-fill" style="width:${report.readinessPct}%"></div>
+      </div>
+      <div class="req-grid">
+        ${visibleItems
+          .map((item) => {
+            let actionBtn = "";
+            if (item.status === "owned_not_in_pack" && item.ownedSuggestions.length > 0) {
+              actionBtn = `<button type="button" class="btn btn-primary btn-xs" data-req-add-owned="${item.ownedSuggestions[0].id}">+ 加入我的装备</button>`;
+            } else if (item.status === "missing" && !item.isConsumableCheck) {
+              actionBtn = `<button type="button" class="btn btn-outline btn-xs" data-req-pick-open="1">+ 去挑选</button>`;
+            }
+            return `
+              <div class="req-row ${item.statusMeta.cls}">
+                <div style="min-width:0;">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:3px;">
+                    <span class="req-status-badge">${item.statusMeta.icon} ${escapeHTML(item.statusMeta.label)}</span>
+                    <strong style="font-size:13px;">${escapeHTML(item.name)}</strong>
+                    <span style="font-size:11px;color:var(--ink-muted);">${escapeHTML(REQ.PRIORITY_LABELS[item.priority])}</span>
+                  </div>
+                  <div style="font-size:12px;color:var(--ink-secondary);">${escapeHTML(item.detail)}</div>
+                </div>
+                ${actionBtn}
+              </div>`;
+          })
+          .join("")}
+      </div>
+      <p class="req-safety-note">
+        安全提示：准备进度仅统计适用必需项中已明确满足的条目（待确认/待购买项不计入）；装备齐全不等同于线路安全可行，请务必结合实时天气、路况与个人体能决策。
+      </p>
+    `;
   }
 
   function renderPack() {
     renderPackTabs();
     const pack = getActivePack();
-    const m = computePackMetrics(pack);
+    const m = computeActivePackMetrics(pack);
+    syncTripMetaAndConsumablesUI(pack, m);
+    renderTripRequirementsCard(pack, m);
 
     if (pack3dViewer) {
-      pack3dViewer.setPackRows(m.rows);
+      pack3dViewer.setPackRows(m.activeRows);
     }
 
-    document.getElementById("packBaseWeight").textContent = `${(m.baseWeightG / 1000).toFixed(2)} kg`;
-    document.getElementById("packWeightTier").textContent = getWeightTierText(m.baseWeightG, m.totalWeightG);
-    document.getElementById("packTotalWeight").textContent = `${(m.totalWeightG / 1000).toFixed(2)} kg`;
+    // 4 KPI Cards (FR-05)
+    document.getElementById("packBaseWeight").textContent = W.formatKg(m.baseWeightG);
+    document.getElementById("packWeightTier").textContent = W.getWeightTierText(
+      m.baseWeightG,
+      m.totalCarryWeightG
+    );
+
+    document.getElementById("packDepartWeight").textContent = W.formatKg(m.packWeightG);
+    const targetCard = document.getElementById("packWeightTargetCard");
+    const targetBar = document.getElementById("packTargetBar");
+    const targetHint = document.getElementById("packTargetHint");
+    targetCard.classList.toggle("dash-metric-over", m.isOverTarget);
+
+    if (m.targetWeightG) {
+      const pct = Math.min(100, Math.round((m.packWeightG / m.targetWeightG) * 100));
+      targetBar.style.width = `${pct}%`;
+      targetBar.classList.toggle("over", m.isOverTarget);
+      targetHint.textContent = m.isOverTarget
+        ? `⚠ 超出目标 ${formatWeight(m.overTargetG)}（目标 ${W.formatKg(m.targetWeightG)}）`
+        : `目标 ${W.formatKg(m.targetWeightG)} · 剩余余量 ${formatWeight(m.targetWeightG - m.packWeightG)}`;
+    } else {
+      targetBar.style.width = "0%";
+      targetHint.textContent = "未设置目标负重";
+    }
+
+    document.getElementById("packTotalWeight").textContent = W.formatKg(m.totalCarryWeightG);
     document.getElementById("packCarrySplit").textContent =
       `穿戴 ${formatWeight(m.wornWeightG)} · 消耗品 ${formatWeight(m.consumableWeightG)}`;
-    document.getElementById("packTotalPrice").textContent = `¥${m.totalPrice.toLocaleString("zh-CN")}`;
-    document.getElementById("packOwnedSummary").textContent =
-      `已拥有/已装包 ${m.ownedCount} 项 · 计划购入 ${m.wishCount} 项`;
 
+    document.getElementById("packTotalPrice").textContent = formatPrice(m.totalPrice);
+    document.getElementById("packOwnedSummary").textContent =
+      `已装包 ${m.packedCount} · 已准备 ${m.readyCount} · 待购 ${m.wishlistCount}${m.excludedItemCount ? ` · 不携带 ${m.excludedItemCount}` : ""}`;
+
+    // Completeness badge (FR-05 6.35)
+    const compBadge = document.getElementById("weightCompletenessBadge");
+    compBadge.classList.toggle("incomplete", !m.isWeightComplete);
+    compBadge.textContent = m.isWeightComplete
+      ? `重量完整度 ${m.weightCompletenessPct}%`
+      : `⚠ 重量统计不完整（${m.unknownWeightCount} 项未知 · ${m.weightCompletenessPct}%）`;
+
+    // Category Weight Breakdown Bar
     const barEl = document.getElementById("weightBar");
     const legendEl = document.getElementById("weightLegend");
-
     if (m.baseWeightG === 0) {
       barEl.innerHTML = "";
       legendEl.innerHTML = `<span style="color:var(--ink-muted)">添加「基础背负」装备后自动展示各类别重量占比</span>`;
@@ -1414,7 +2098,6 @@
           return `<div class="weight-seg" style="width:${pct.toFixed(1)}%; background:${CATEGORY_COLORS[cat] || "#888"}" title="${getCategoryLabel(cat)} ${formatWeight(w)}"></div>`;
         })
         .join("");
-
       legendEl.innerHTML = entries
         .map(([cat, w]) => {
           const pct = Math.round((w / m.baseWeightG) * 100);
@@ -1431,16 +2114,16 @@
     if (!m.rows.length) {
       tableWrap.innerHTML = `
         <div class="empty-state">
-          <h3>「${escapeHTML(pack.name)}」还是空的</h3>
-          <p>可以从「装备库」挑选装备、从「线路清单」一键导入整套方案，或者直接录入你自己的装备与水/路餐消耗品。</p>
+          <h3>「${escapeHTML(pack.name)}」还没有装备</h3>
+          <p>可以从「线路清单」一键导入整套方案，从你的个人装备库直接勾选，或点下方按钮快速添加。</p>
           <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
             <button class="btn btn-primary btn-sm" id="emptyGoTrails">去线路清单一键导入</button>
-            <button class="btn btn-outline btn-sm" id="emptyAddCustom">+ 录入我的第一件装备</button>
+            <button class="btn btn-outline btn-sm" id="emptyPickGear">+ 从个人库/装备库添加</button>
           </div>
         </div>
       `;
       document.getElementById("emptyGoTrails").addEventListener("click", () => switchView("trails"));
-      document.getElementById("emptyAddCustom").addEventListener("click", () => openCustomGearModal(null));
+      document.getElementById("emptyPickGear").addEventListener("click", () => openTripPickerModal({ mode: "add" }));
       return;
     }
 
@@ -1449,104 +2132,103 @@
         <thead>
           <tr>
             <th>装备</th>
-            <th>分类</th>
-            <th>携带属性</th>
-            <th>状态</th>
+            <th>携带分类</th>
+            <th>准备状态</th>
             <th>数量</th>
+            <th>单件重量（点击可覆盖）</th>
             <th>小计重量</th>
-            <th>小计参考价</th>
             <th>操作</th>
           </tr>
         </thead>
         <tbody>
           ${m.rows
-            .map(
-              (r) => `
-            <tr>
-              <td>
-                <div class="brand-inline-cell">
-                  ${gearPhotoHTML(r.gear, "mini")}
-                  <div>
-                    <strong style="cursor:pointer;" data-action="detail" data-id="${r.gear.id}">${escapeHTML(r.gear.name)}</strong>
-                    <div class="inline-brand-meta" style="font-size:12px; color:var(--ink-muted);">
-                      ${brandLogo(r.gear.brand, "xs")}<span>${escapeHTML(r.gear.brand)} ${r.gear.isCustom ? "· 我的收录" : ""}</span>
+            .map((r) => {
+              const srcMeta = WEIGHT_SOURCE_LABELS[r.weightSource] || WEIGHT_SOURCE_LABELS.unknown;
+              const personalBadge = r.personal
+                ? `<span class="tag-owned" style="margin-left:4px;">我的装备${r.personal.size ? `·${escapeHTML(r.personal.size)}` : ""}</span>`
+                : "";
+              const statusOpts = V.VALID_PACK_ITEM_STATUS.map(
+                (st) =>
+                  `<option value="${st}" ${r.status === st ? "selected" : ""}>${escapeHTML(V.PACK_ITEM_STATUS_LABELS[st])}</option>`
+              ).join("");
+              return `
+                <tr class="${r.isExcluded ? "row-excluded" : ""}">
+                  <td>
+                    <div class="brand-inline-cell">
+                      ${gearPhotoHTML(r.gear, "mini")}
+                      <div>
+                        <strong ${r.catalog ? `style="cursor:pointer;" data-action="detail" data-id="${r.catalog.id}"` : ""}>${escapeHTML(r.gear.name)}</strong>
+                        ${personalBadge}
+                        <div class="inline-brand-meta" style="font-size:12px; color:var(--ink-muted);">
+                          ${brandLogo(r.gear.brand, "xs")}<span>${escapeHTML(r.gear.brand)} · ${escapeHTML(getCategoryLabel(r.gear.category))}</span>
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                </div>
-              </td>
-              <td><span class="tag-cat">${escapeHTML(getCategoryLabel(r.gear.category))}</span></td>
-              <td>
-                <select class="status-select carry-select carry-${r.carryType}" data-pack-carry="${r.gear.id}">
-                  <option value="base" ${r.carryType === "base" ? "selected" : ""}>基础背负</option>
-                  <option value="worn" ${r.carryType === "worn" ? "selected" : ""}>穿戴在身</option>
-                  <option value="consumable" ${r.carryType === "consumable" ? "selected" : ""}>消耗品</option>
-                </select>
-              </td>
-              <td>
-                <select class="status-select" data-pack-status="${r.gear.id}">
-                  <option value="owned" ${r.status === "owned" ? "selected" : ""}>已拥有</option>
-                  <option value="packed" ${r.status === "packed" ? "selected" : ""}>✓ 已装包</option>
-                  <option value="wishlist" ${r.status === "wishlist" ? "selected" : ""}>计划购入</option>
-                </select>
-              </td>
-              <td>
-                <div class="qty-control">
-                  <button class="qty-btn" data-qty-delta="-1" data-id="${r.gear.id}">−</button>
-                  <span class="num">${r.qty}</span>
-                  <button class="qty-btn" data-qty-delta="1" data-id="${r.gear.id}">+</button>
-                </div>
-              </td>
-              <td class="num">${formatWeight(r.gear.weightG * r.qty)}</td>
-              <td class="num">${formatPrice((r.gear.price || 0) * r.qty)}</td>
-              <td>
-                <div class="table-row-actions">
-                  ${
-                    r.gear.isCustom
-                      ? `<button class="btn btn-ghost btn-xs" data-action="edit-custom" data-id="${r.gear.id}">编辑</button>`
-                      : ""
-                  }
-                  <button class="btn btn-ghost btn-xs danger-text" data-pack-remove="${r.gear.id}">移除</button>
-                </div>
-              </td>
-            </tr>`
-            )
+                  </td>
+                  <td>
+                    <select class="status-select carry-select carry-${r.carryType}" data-pack-carry="${r.id}">
+                      <option value="base" ${r.carryType === "base" ? "selected" : ""}>基础背负</option>
+                      <option value="worn" ${r.carryType === "worn" ? "selected" : ""}>穿戴在身</option>
+                      <option value="consumable" ${r.carryType === "consumable" ? "selected" : ""}>消耗品</option>
+                    </select>
+                  </td>
+                  <td>
+                    <select class="status-select" data-pack-status="${r.id}">
+                      ${statusOpts}
+                    </select>
+                  </td>
+                  <td>
+                    <div class="qty-control">
+                      <button class="qty-btn" data-qty-delta="-1" data-item-id="${r.id}">−</button>
+                      <span class="num">${r.qty}</span>
+                      <button class="qty-btn" data-qty-delta="1" data-item-id="${r.id}">+</button>
+                    </div>
+                  </td>
+                  <td class="num">
+                    <button type="button" class="btn btn-ghost btn-xs" data-override-weight="${r.id}" title="点击手动覆盖该行程单件重量">
+                      ${formatWeight(r.unitWeightG)}
+                      <span class="weight-src-tag ${srcMeta.cls}">${srcMeta.text}</span>
+                    </button>
+                  </td>
+                  <td class="num">${r.isExcluded ? "不计入" : formatWeight(r.subtotalWeightG)}</td>
+                  <td>
+                    <div class="table-row-actions">
+                      <button class="btn btn-ghost btn-xs" data-pack-replace="${r.id}">替换</button>
+                      <button class="btn btn-ghost btn-xs danger-text" data-pack-remove="${r.id}">移除</button>
+                    </div>
+                  </td>
+                </tr>`;
+            })
             .join("")}
         </tbody>
       </table>
     `;
   }
 
-  // ---------- Markdown & JSON Export / Import ----------
+  // ---------- Export (Markdown / JSON v0.3 / Print / Share Card PNG) ----------
   function exportPackMarkdown() {
     const pack = getActivePack();
-    const m = computePackMetrics(pack);
-    if (!m.rows.length) {
-      showToast("当前清单为空，请先添加装备");
+    const m = computeActivePackMetrics(pack);
+    if (!m.rows.length && m.quickConsumables.totalG === 0) {
+      showToast("当前行程为空，请先添加装备");
       return;
     }
 
-    const lines = [
-      `## ${pack.name} — 徒步装备清单（山径装备志）`,
-      "",
-      `- **基础背负 (Base Weight)**：${(m.baseWeightG / 1000).toFixed(2)} kg（${m.baseWeightG} g）`,
-      `- **穿戴在身**：${formatWeight(m.wornWeightG)} · **消耗品**：${formatWeight(m.consumableWeightG)}`,
-      `- **出发总重**：${(m.totalWeightG / 1000).toFixed(2)} kg · **参考总预算**：¥${m.totalPrice.toLocaleString("zh-CN")}`,
-      "",
-      "| 装备 | 品牌 | 分类 | 携带属性 | 状态 | 数量 | 重量 | 参考价 |",
-      "| --- | --- | --- | --- | --- | --- | --- | --- |"
-    ];
-
-    m.rows.forEach((r) => {
-      lines.push(
-        `| ${r.gear.name} | ${r.gear.brand} | ${getCategoryLabel(r.gear.category)} | ${CARRY_TYPES[r.carryType]} | ${STATUS_LABELS[r.status] || r.status} | ${r.qty} | ${formatWeight(r.gear.weightG * r.qty)} | ${formatPrice((r.gear.price || 0) * r.qty)} |`
-      );
+    const reqReport = REQ.evaluateTripRequirements(pack, m, state.personalGear, getCatalogMap());
+    const md = EXP.buildTripMarkdown({
+      pack,
+      metrics: m,
+      reqReport,
+      lodgingLabels: LODGING_LABELS,
+      statusLabels: V.PACK_ITEM_STATUS_LABELS,
+      formatWeight,
+      formatKg: W.formatKg
     });
 
-    const md = lines.join("\n");
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard
         .writeText(md)
-        .then(() => showToast("已复制 Markdown 清单到剪贴板，可直接粘贴到小红书/知乎/笔记！"))
+        .then(() => showToast("已复制 Markdown 行程清单（含缺失检查）到剪贴板！"))
         .catch(() => fallbackCopy(md));
     } else {
       fallbackCopy(md);
@@ -1566,21 +2248,22 @@
   function exportBackupJSON() {
     const payload = {
       app: "TrailGear",
-      version: 2,
+      schemaVersion: S.SCHEMA_VERSION,
       exportedAt: new Date().toISOString(),
       activePackId: state.activePackId,
-      packs: state.packs,
-      customGears: state.customGears
+      personalGear: state.personalGear,
+      packingLists: state.packs,
+      customGear: state.personalGear.filter((g) => g.gearId === null),
+      settings: state.settings
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    const dateStr = new Date().toISOString().slice(0, 10);
     a.href = url;
-    a.download = `trailgear-backup-${dateStr}.json`;
+    a.download = `trailgear-v03-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast("已下载本地 JSON 备份文件");
+    showToast("已下载 v0.3 完整 JSON 备份");
   }
 
   function handleImportBackupJSON(e) {
@@ -1592,37 +2275,116 @@
     reader.onload = () => {
       try {
         const parsed = JSON.parse(String(reader.result || ""));
-        if (!parsed || !Array.isArray(parsed.packs) || parsed.packs.length === 0) {
-          showToast("备份文件格式无效：缺少 packs 数据");
+        const check = EXP.validateBackupPayload(parsed);
+        if (!check.valid) {
+          showToast(`⚠ 备份校验失败：${check.errors[0]}（现有数据未受影响）`);
           return;
         }
-        if (!confirm(`确认导入备份吗？将覆盖当前的 ${state.packs.length} 个行程清单与自录装备。`)) {
-          return;
+
+        // Convert v0.2 backup into v0.3 structure in memory first
+        let incomingV03;
+        if (check.version === "0.3") {
+          incomingV03 = {
+            personalGear: Array.isArray(parsed.personalGear) ? parsed.personalGear : [],
+            packingLists: (parsed.packingLists || []).map((p) => PL.createTripPack(p)),
+            activePackId: parsed.activePackId || null,
+            settings: parsed.settings || {}
+          };
+        } else {
+          const tmpStore = new Map();
+          tmpStore.set(S.LEGACY_KEYS.PACKS_V2, JSON.stringify(parsed.packs));
+          tmpStore.set(S.LEGACY_KEYS.CUSTOM_GEARS_V1, JSON.stringify(parsed.customGears || []));
+          tmpStore.set(S.LEGACY_KEYS.ACTIVE_PACK_V2, JSON.stringify(parsed.activePackId || null));
+          const tmpAdapter = S.createStorageAdapter({
+            getItem: (k) => (tmpStore.has(k) ? tmpStore.get(k) : null),
+            setItem: (k, v) => tmpStore.set(k, String(v)),
+            removeItem: (k) => tmpStore.delete(k)
+          });
+          const res = M.runMigrationIfNeeded(tmpAdapter, catalogGears);
+          if (res.status === "failed") {
+            showToast(`⚠ 旧版备份迁移失败：${res.error}`);
+            return;
+          }
+          incomingV03 = tmpAdapter.loadAllV03();
         }
-        const incomingCustom = Array.isArray(parsed.customGears) ? parsed.customGears : [];
-        const incomingPacks = parsed.packs.map((p, idx) => ({
-          id: String(p.id || `pack-imp-${Date.now()}-${idx}`),
-          name: String(p.name || `导入清单 ${idx + 1}`),
-          trailId: p.trailId || null,
-          items: Array.isArray(p.items)
-            ? p.items.map((i) => normalizePackItem(i, incomingCustom)).filter(Boolean)
-            : []
-        }));
 
-        state.customGears = incomingCustom;
-        state.packs = incomingPacks;
-        state.activePackId = incomingPacks.some((p) => p.id === parsed.activePackId)
-          ? parsed.activePackId
-          : incomingPacks[0].id;
+        // Open Backup Import Mode & Conflict Strategy Modal (FR-11 6.72 - 6.73)
+        const body = document.getElementById("backupImportBody");
+        body.innerHTML = `
+          <p style="margin:0 0 12px;font-size:13.5px;color:var(--ink-secondary);">
+            已通过校验（v${escapeHTML(check.version)} 备份）：包含 <strong>${incomingV03.personalGear.length}</strong> 件个人装备与 <strong>${incomingV03.packingLists.length}</strong> 个行程清单。请选择恢复方式：
+          </p>
+          <div class="custom-form">
+            <label>
+              导入模式
+              <select id="backupImportMode">
+                <option value="merge" selected>合并导入（保留当前数据并并入备份）</option>
+                <option value="overwrite">覆盖恢复（清空当前数据并完全恢复备份）</option>
+              </select>
+            </label>
+            <label id="backupConflictWrap">
+              ID 重复时的冲突处理策略
+              <select id="backupConflictStrategy">
+                <option value="keep_local" selected>保留本地数据（不覆盖现有记录）</option>
+                <option value="use_import">使用导入数据覆盖同 ID 记录</option>
+                <option value="keep_both">保留两份（导入项生成新 ID）</option>
+              </select>
+            </label>
+            <div class="form-actions">
+              <button type="button" class="btn btn-ghost" data-close="backupImportModal">取消</button>
+              <button type="button" class="btn btn-primary" id="confirmBackupImportBtn">确认恢复</button>
+            </div>
+          </div>
+        `;
 
-        saveState();
-        updateStaticCountsAndBadges();
-        renderCompareTray();
-        renderPack();
-        renderCatalog();
-        showToast(`导入成功：已恢复 ${incomingPacks.length} 个行程清单与 ${incomingCustom.length} 件自录装备`);
+        const modeSel = document.getElementById("backupImportMode");
+        const conflictWrap = document.getElementById("backupConflictWrap");
+        modeSel.addEventListener("change", () => {
+          conflictWrap.classList.toggle("hidden", modeSel.value === "overwrite");
+        });
+
+        document.getElementById("confirmBackupImportBtn").addEventListener("click", () => {
+          const mode = modeSel.value;
+          if (mode === "overwrite") {
+            if (!confirm("二次确认：覆盖恢复将替换当前的全部个人装备与行程清单，确定继续吗？")) {
+              return;
+            }
+            state.personalGear = incomingV03.personalGear;
+            state.packs = incomingV03.packingLists.length
+              ? incomingV03.packingLists
+              : [PL.createTripPack({ name: "默认徒步行程" })];
+            state.activePackId = state.packs.some((p) => p.id === incomingV03.activePackId)
+              ? incomingV03.activePackId
+              : state.packs[0].id;
+            state.settings = incomingV03.settings || {};
+          } else {
+            const strategy = document.getElementById("backupConflictStrategy").value;
+            const merged = EXP.mergeBackupIntoState(
+              { personalGear: state.personalGear, packingLists: state.packs },
+              incomingV03,
+              strategy
+            );
+            state.personalGear = merged.personalGear;
+            state.packs = merged.packingLists.length ? merged.packingLists : state.packs;
+          }
+
+          saveState();
+          updateStaticCountsAndBadges();
+          renderCompareTray();
+          renderCatalog();
+          if (state.activeView === "mygear") renderPersonalGearView();
+          renderPack();
+          closeModal("backupImportModal");
+          showToast(
+            mode === "overwrite"
+              ? `覆盖恢复完成：${state.personalGear.length} 件个人装备，${state.packs.length} 个行程`
+              : `合并导入完成：当前共 ${state.personalGear.length} 件个人装备，${state.packs.length} 个行程`
+          );
+        });
+
+        openModal("backupImportModal");
       } catch {
-        showToast("解析 JSON 文件失败，请检查文件是否损坏");
+        showToast("解析 JSON 文件失败，现有数据保持完整");
       }
     };
     reader.readAsText(file);
@@ -1651,38 +2413,27 @@
 
   function renderShareCardCanvas() {
     const pack = getActivePack();
-    const m = computePackMetrics(pack);
+    const m = computeActivePackMetrics(pack);
+    const rows = m.activeRows;
     const canvas = document.getElementById("shareCardCanvas");
     const ctx = canvas.getContext("2d");
 
     const isDark = state.shareTheme === "alpine";
     const palette = isDark
       ? {
-          bg: "#15251f",
-          card: "#1e332b",
-          cardBorder: "#2d4a3f",
-          ink: "#f4f3ee",
-          inkSub: "#b8c7bf",
-          inkMuted: "#879c92",
-          accent: "#e8704c",
-          accentBg: "rgba(232, 112, 76, 0.16)",
-          barBg: "#2a4138",
-          divider: "#2b453b"
+          bg: "#15251f", card: "#1e332b", cardBorder: "#2d4a3f",
+          ink: "#f4f3ee", inkSub: "#b8c7bf", inkMuted: "#879c92",
+          accent: "#e8704c", accentBg: "rgba(232, 112, 76, 0.16)",
+          barBg: "#2a4138", divider: "#2b453b"
         }
       : {
-          bg: "#f6f5f0",
-          card: "#ffffff",
-          cardBorder: "#e2dfd5",
-          ink: "#1b2420",
-          inkSub: "#53605a",
-          inkMuted: "#7b8781",
-          accent: "#d95d39",
-          accentBg: "#fbece7",
-          barBg: "#eae7de",
-          divider: "#ece9e0"
+          bg: "#f6f5f0", card: "#ffffff", cardBorder: "#e2dfd5",
+          ink: "#1b2420", inkSub: "#53605a", inkMuted: "#7b8781",
+          accent: "#d95d39", accentBg: "#fbece7",
+          barBg: "#eae7de", divider: "#ece9e0"
         };
 
-    const W = 900;
+    const W_CANVAS = 900;
     const P = 48;
     const rowH = 54;
     const headerH = 210;
@@ -1690,74 +2441,52 @@
     const barBoxH = 110;
     const tableHeadH = 44;
     const footerH = 74;
-    const rowsCount = Math.max(1, m.rows.length);
+    const rowsCount = Math.max(1, rows.length);
     const H = Math.max(1200, headerH + kpiH + barBoxH + tableHeadH + rowsCount * rowH + footerH + 72);
 
     const dpr = 2;
-    canvas.width = W * dpr;
+    canvas.width = W_CANVAS * dpr;
     canvas.height = H * dpr;
     canvas.style.width = "100%";
     canvas.style.height = "auto";
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Background
     ctx.fillStyle = palette.bg;
-    ctx.fillRect(0, 0, W, H);
-
-    // Subtle top accent bar
+    ctx.fillRect(0, 0, W_CANVAS, H);
     ctx.fillStyle = palette.accent;
-    ctx.fillRect(0, 0, W, 8);
+    ctx.fillRect(0, 0, W_CANVAS, 8);
 
-    // Brand eyebrow
     ctx.fillStyle = palette.accentBg;
-    roundRect(ctx, P, 40, 236, 32, 16);
+    roundRect(ctx, P, 40, 250, 32, 16);
     ctx.fill();
     ctx.fillStyle = palette.accent;
     ctx.font = '600 14px -apple-system, "PingFang SC", sans-serif';
-    ctx.fillText("▲ 山径装备志 · 徒步实战清单", P + 16, 61);
+    ctx.fillText("▲ 山径装备志 · v0.3 行程配装", P + 16, 61);
 
-    // Date stamp
-    const today = new Date().toLocaleDateString("zh-CN");
+    const dateLabel = `生成于 ${new Date().toLocaleDateString("zh-CN")}`;
     ctx.fillStyle = palette.inkMuted;
     ctx.font = '500 14px -apple-system, "PingFang SC", sans-serif';
-    const dateLabel = `生成于 ${today}`;
-    ctx.fillText(dateLabel, W - P - ctx.measureText(dateLabel).width, 61);
+    ctx.fillText(dateLabel, W_CANVAS - P - ctx.measureText(dateLabel).width, 61);
 
-    // Pack Title
     ctx.fillStyle = palette.ink;
     ctx.font = '700 38px -apple-system, "PingFang SC", sans-serif';
-    ctx.fillText(truncateCanvasText(ctx, pack.name, W - P * 2), P, 126);
+    ctx.fillText(truncateCanvasText(ctx, pack.name, W_CANVAS - P * 2), P, 126);
 
-    // Subtitle / Tier
     ctx.fillStyle = palette.inkSub;
     ctx.font = '500 17px -apple-system, "PingFang SC", sans-serif';
     ctx.fillText(
-      `共 ${m.rows.length} 项装备 · ${getWeightTierText(m.baseWeightG, m.totalWeightG)}`,
+      `${pack.days || 2} 天 · ${LODGING_LABELS[pack.lodging] || "露营"} · 携带 ${rows.length} 项 · ${W.getWeightTierText(m.baseWeightG, m.totalCarryWeightG)}`,
       P,
       162
     );
 
-    // KPI Cards Row
     const kpiY = 192;
     const gap = 16;
-    const cardW = (W - P * 2 - gap * 2) / 3;
+    const cardW = (W_CANVAS - P * 2 - gap * 2) / 3;
     const kpis = [
-      {
-        label: "基础背负 (Base Weight)",
-        val: `${(m.baseWeightG / 1000).toFixed(2)} kg`,
-        sub: `${m.baseWeightG} g · 不含穿戴与消耗品`,
-        highlight: true
-      },
-      {
-        label: "出发总重量",
-        val: `${(m.totalWeightG / 1000).toFixed(2)} kg`,
-        sub: `穿戴 ${formatWeight(m.wornWeightG)} / 消耗 ${formatWeight(m.consumableWeightG)}`
-      },
-      {
-        label: "参考总预算",
-        val: `¥${m.totalPrice.toLocaleString("zh-CN")}`,
-        sub: `已备 ${m.ownedCount} 项 · 待购 ${m.wishCount} 项`
-      }
+      { label: "基础重量 (Base Weight)", val: W.formatKg(m.baseWeightG), sub: `${m.baseWeightG} g · 不含穿戴与消耗品`, highlight: true },
+      { label: "出发负重 (基础+消耗品)", val: W.formatKg(m.packWeightG), sub: `消耗品 ${formatWeight(m.consumableWeightG)} · 目标 ${m.targetWeightG ? W.formatKg(m.targetWeightG) : "未设"}` },
+      { label: "总携行重 / 参考预算", val: W.formatKg(m.totalCarryWeightG), sub: `穿戴 ${formatWeight(m.wornWeightG)} · 预算 ${formatPrice(m.totalPrice)}` }
     ];
 
     kpis.forEach((k, idx) => {
@@ -1782,11 +2511,10 @@
       ctx.fillText(truncateCanvasText(ctx, k.sub, cardW - 32), x + 18, kpiY + 98);
     });
 
-    // Weight Breakdown Bar Card
     const barY = kpiY + kpiH + 18;
     ctx.fillStyle = palette.card;
     ctx.strokeStyle = palette.cardBorder;
-    roundRect(ctx, P, barY, W - P * 2, barBoxH, 14);
+    roundRect(ctx, P, barY, W_CANVAS - P * 2, barBoxH, 14);
     ctx.fill();
     ctx.stroke();
 
@@ -1794,7 +2522,7 @@
     ctx.font = '600 13px -apple-system, "PingFang SC", sans-serif';
     ctx.fillText("基础背负 · 各类别重量占比", P + 20, barY + 28);
 
-    const innerBarW = W - P * 2 - 40;
+    const innerBarW = W_CANVAS - P * 2 - 40;
     const innerBarX = P + 20;
     const innerBarY = barY + 42;
     ctx.fillStyle = palette.barBg;
@@ -1831,51 +2559,42 @@
         ctx.fillText(label, legX + 16, legY);
         legX += tw + 30;
       });
-    } else {
-      ctx.fillStyle = palette.inkMuted;
-      ctx.font = '400 13px -apple-system, "PingFang SC", sans-serif';
-      ctx.fillText("暂无基础背负类装备", innerBarX, barY + 84);
     }
 
-    // Gear Table Card
     const tableY = barY + barBoxH + 18;
     const tableH = tableHeadH + rowsCount * rowH + 12;
     ctx.fillStyle = palette.card;
     ctx.strokeStyle = palette.cardBorder;
-    roundRect(ctx, P, tableY, W - P * 2, tableH, 14);
+    roundRect(ctx, P, tableY, W_CANVAS - P * 2, tableH, 14);
     ctx.fill();
     ctx.stroke();
 
-    // Table Header
     ctx.fillStyle = palette.inkMuted;
     ctx.font = '600 13px -apple-system, "PingFang SC", sans-serif';
     ctx.fillText("装备 / 品牌", P + 20, tableY + 29);
     ctx.fillText("分类与属性", P + 460, tableY + 29);
-    ctx.fillText("重量", P + 650, tableY + 29);
-    ctx.fillText("参考价", P + 732, tableY + 29);
+    ctx.fillText("重量", P + 660, tableY + 29);
+    ctx.fillText("状态", P + 742, tableY + 29);
 
     ctx.strokeStyle = palette.divider;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(P + 16, tableY + tableHeadH);
-    ctx.lineTo(W - P - 16, tableY + tableHeadH);
+    ctx.lineTo(W_CANVAS - P - 16, tableY + tableHeadH);
     ctx.stroke();
 
-    // Rows
-    m.rows.forEach((r, idx) => {
+    rows.forEach((r, idx) => {
       const y = tableY + tableHeadH + idx * rowH;
       if (idx > 0) {
         ctx.strokeStyle = palette.divider;
         ctx.beginPath();
         ctx.moveTo(P + 16, y);
-        ctx.lineTo(W - P - 16, y);
+        ctx.lineTo(W_CANVAS - P - 16, y);
         ctx.stroke();
       }
-
       if (window.BrandLogos) {
         window.BrandLogos.drawBrandBadgeCanvas(ctx, r.gear.brand, P + 18, y + 12, 30);
       }
-
       const qtySuffix = r.qty > 1 ? ` ×${r.qty}` : "";
       ctx.fillStyle = palette.ink;
       ctx.font = '600 15px -apple-system, "PingFang SC", sans-serif';
@@ -1885,40 +2604,29 @@
       ctx.font = '400 12px -apple-system, "PingFang SC", sans-serif';
       ctx.fillText(truncateCanvasText(ctx, r.gear.brand, 380), P + 58, y + 43);
 
-      // Category & carry badge
       ctx.fillStyle = palette.inkSub;
       ctx.font = '500 13px -apple-system, "PingFang SC", sans-serif';
-      ctx.fillText(
-        `${getCategoryLabel(r.gear.category)} · ${CARRY_TYPES[r.carryType]}`,
-        P + 460,
-        y + 33
-      );
+      ctx.fillText(`${getCategoryLabel(r.gear.category)} · ${CARRY_TYPES[r.carryType]}`, P + 460, y + 33);
 
-      // Weight
       ctx.fillStyle = palette.ink;
       ctx.font = '600 14px -apple-system, "PingFang SC", sans-serif';
-      ctx.fillText(formatWeight(r.gear.weightG * r.qty), P + 650, y + 33);
+      ctx.fillText(formatWeight(r.subtotalWeightG), P + 660, y + 33);
 
-      // Price
       ctx.fillStyle = palette.inkSub;
-      ctx.font = '500 14px -apple-system, "PingFang SC", sans-serif';
-      ctx.fillText(formatPrice((r.gear.price || 0) * r.qty), P + 732, y + 33);
+      ctx.font = '500 13px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText(V.PACK_ITEM_STATUS_LABELS[r.status] || r.status, P + 742, y + 33);
     });
 
-    // Footer
     const footY = H - 30;
     ctx.fillStyle = palette.inkMuted;
     ctx.font = '500 13px -apple-system, "PingFang SC", sans-serif';
-    ctx.fillText("山径装备志 · TrailGear — 挑对一件装备，少背两斤弯路", P, footY);
-    const footRight = "实测装备库 · 线路清单 · 轻量化计重";
-    ctx.fillText(footRight, W - P - ctx.measureText(footRight).width, footY);
+    ctx.fillText("山径装备志 · TrailGear — 智能装备管理与徒步配装决策", P, footY);
   }
 
   function openShareCardModal() {
-    const pack = getActivePack();
-    const m = computePackMetrics(pack);
-    if (!m.rows.length) {
-      showToast("当前清单为空，请先添加装备再生成长图");
+    const m = computeActivePackMetrics();
+    if (!m.activeRows.length) {
+      showToast("当前行程为空，请先添加装备再生成长图");
       return;
     }
     openModal("shareCardModal");
@@ -1929,156 +2637,11 @@
     const pack = getActivePack();
     const canvas = document.getElementById("shareCardCanvas");
     const link = document.createElement("a");
-    const safeName = (pack?.name || "pack").replace(/[^\u4e00-\u9fa5a-zA-Z0-9_-]/g, "_");
+    const safeName = (pack?.name || "trip").replace(/[^\u4e00-\u9fa5a-zA-Z0-9_-]/g, "_");
     link.download = `山径装备志-${safeName}.png`;
     link.href = canvas.toDataURL("image/png");
     link.click();
     showToast("已保存高清 PNG 清单长图！");
-  }
-
-  // ---------- Custom Gear Create / Edit / Delete ----------
-  function openCustomGearModal(editGearId = null) {
-    const form = document.getElementById("customGearForm");
-    const titleEl = document.getElementById("customGearTitle");
-    const submitBtn = document.getElementById("customGearSubmitBtn");
-    const deleteBtn = document.getElementById("deleteCustomGearBtn");
-    const statusField = document.getElementById("customStatusField");
-
-    form.reset();
-    form.elements.editId.value = "";
-
-    if (editGearId) {
-      const g = state.customGears.find((x) => x.id === editGearId);
-      if (!g) return;
-
-      titleEl.textContent = "编辑自定义装备";
-      submitBtn.textContent = "保存修改";
-      deleteBtn.classList.remove("hidden");
-      statusField.classList.add("hidden");
-
-      form.elements.editId.value = g.id;
-      form.elements.name.value = g.name;
-      form.elements.brand.value = g.brand;
-      form.elements.category.value = g.category;
-      form.elements.carryType.value = g.defaultCarry || "base";
-      form.elements.weightG.value = g.weightG;
-      form.elements.price.value = g.price || 0;
-      form.elements.membrane.value = g.membrane && g.membrane !== "用户自定义收录" ? g.membrane : "";
-      form.elements.notes.value = g.buyingAdvice || g.summary || "";
-      form.elements.alsoAddToCatalog.checked = g.showInCatalog !== false;
-    } else {
-      titleEl.textContent = "添加我的自定义装备";
-      submitBtn.textContent = "保存到当前清单";
-      deleteBtn.classList.add("hidden");
-      statusField.classList.remove("hidden");
-    }
-
-    openModal("customGearModal");
-  }
-
-  function handleCustomGearSubmit(e) {
-    e.preventDefault();
-    const fd = new FormData(e.target);
-    const editId = String(fd.get("editId") || "").trim();
-    const name = String(fd.get("name") || "").trim();
-    const brand = String(fd.get("brand") || "").trim();
-    const category = String(fd.get("category") || "accessories");
-    const carryType = String(fd.get("carryType") || "base");
-    const status = String(fd.get("status") || "owned");
-    const weightG = Math.max(1, Number(fd.get("weightG") || 0));
-    const price = Math.max(0, Number(fd.get("price") || 0));
-    const membrane = String(fd.get("membrane") || "").trim() || "用户自定义收录";
-    const notes = String(fd.get("notes") || "").trim();
-    const alsoAddToCatalog = fd.get("alsoAddToCatalog") === "on";
-
-    if (!name || !brand || !weightG) return;
-
-    if (editId) {
-      const existing = state.customGears.find((g) => g.id === editId);
-      if (existing) {
-        existing.name = name;
-        existing.brand = brand;
-        existing.category = category;
-        existing.defaultCarry = carryType;
-        existing.weightG = weightG;
-        existing.price = price;
-        existing.membrane = membrane;
-        existing.summary = notes || "由用户手动添加的个人装备。";
-        existing.buyingAdvice = notes || "";
-        existing.showInCatalog = alsoAddToCatalog;
-      }
-      saveState();
-      updateStaticCountsAndBadges();
-      closeModal("customGearModal");
-      renderCatalog();
-      renderCompareTray();
-      if (state.activeView === "mypack") renderPack();
-      showToast(`已更新自录装备「${name}」`);
-      return;
-    }
-
-    const newId = `custom-${Date.now()}`;
-    const newGear = {
-      id: newId,
-      name,
-      brand,
-      category,
-      defaultCarry: carryType,
-      price,
-      weightG,
-      rating: null,
-      membrane,
-      waterproof: "—",
-      breathability: "—",
-      scenarios: ["个人私藏"],
-      trails: [],
-      summary: notes || "由用户手动添加的个人装备。",
-      pros: [],
-      cons: [],
-      buyingAdvice: notes || "",
-      isCustom: true,
-      showInCatalog: alsoAddToCatalog
-    };
-
-    state.customGears.unshift(newGear);
-    const pack = getActivePack();
-    if (pack) {
-      pack.items.unshift({ gearId: newId, qty: 1, status, carryType });
-    }
-    saveState();
-    updateStaticCountsAndBadges();
-
-    e.target.reset();
-    closeModal("customGearModal");
-    showToast(`已保存「${name}」到「${pack ? pack.name : "我的清单"}」`);
-    renderCatalog();
-    if (state.activeView === "mypack") renderPack();
-  }
-
-  function handleDeleteCustomGear() {
-    const form = document.getElementById("customGearForm");
-    const editId = form.elements.editId.value;
-    if (!editId) return;
-    const g = state.customGears.find((x) => x.id === editId);
-    if (!g) return;
-    if (!confirm(`确定彻底删除自录装备「${g.name}」吗？它将同时从所有行程清单和对比栏中移除。`)) {
-      return;
-    }
-
-    state.customGears = state.customGears.filter((x) => x.id !== editId);
-    state.packs.forEach((p) => {
-      p.items = p.items.filter((i) => i.gearId !== editId);
-    });
-    state.compareIds = state.compareIds.filter((id) => id !== editId);
-
-    saveState();
-    updateStaticCountsAndBadges();
-    closeModal("customGearModal");
-    closeModal("detailModal");
-    renderCompareTray();
-    renderCatalog();
-    if (state.activeView === "mypack") renderPack();
-    showToast(`已删除自录装备「${g.name}」`);
   }
 
   // ---------- Modal Helpers ----------
@@ -2101,7 +2664,6 @@
 
   // ---------- Event Binding ----------
   function bindEvents() {
-    // Top navigation
     document.querySelectorAll(".nav-tab").forEach((btn) => {
       btn.addEventListener("click", () => switchView(btn.dataset.view));
     });
@@ -2124,12 +2686,11 @@
       });
     });
 
-    // 30s Shell Finder modal
+    // 30s Shell Finder
     document.getElementById("openShellFinderBtn").addEventListener("click", () => {
       renderShellFinder();
       openModal("shellFinderModal");
     });
-
     document.getElementById("shellFinderModal").addEventListener("click", (e) => {
       const pill = e.target.closest(".finder-pills .pill");
       if (!pill) return;
@@ -2139,28 +2700,98 @@
       renderShellFinder();
     });
 
-    // Category filter pills
+    // Catalog filters
     document.getElementById("categoryPills").addEventListener("click", (e) => {
       const btn = e.target.closest("[data-cat]");
       if (!btn) return;
       state.category = btn.dataset.cat;
       renderCatalog();
     });
-
-    // Search & filters
     document.getElementById("searchInput").addEventListener("input", (e) => {
       state.search = e.target.value;
       renderCatalog();
     });
-
+    document.getElementById("brandFilter").addEventListener("change", (e) => {
+      state.brandFilter = e.target.value;
+      renderCatalog();
+    });
+    document.getElementById("ownedFilter").addEventListener("change", (e) => {
+      state.ownedFilter = e.target.value;
+      renderCatalog();
+    });
     document.getElementById("priceFilter").addEventListener("change", (e) => {
       state.priceRange = e.target.value;
       renderCatalog();
     });
-
     document.getElementById("sortSelect").addEventListener("change", (e) => {
       state.sortBy = e.target.value;
       renderCatalog();
+    });
+
+    // Personal Gear filters & batch actions
+    document.getElementById("personalSearchInput").addEventListener("input", (e) => {
+      state.personalFilters.search = e.target.value;
+      renderPersonalGearView();
+    });
+    document.getElementById("personalCategoryFilter").addEventListener("change", (e) => {
+      state.personalFilters.category = e.target.value;
+      renderPersonalGearView();
+    });
+    document.getElementById("personalStatusFilter").addEventListener("change", (e) => {
+      state.personalFilters.status = e.target.value;
+      renderPersonalGearView();
+    });
+    document.getElementById("personalSortSelect").addEventListener("change", (e) => {
+      state.personalFilters.sortBy = e.target.value;
+      renderPersonalGearView();
+    });
+    document.getElementById("personalAddCustomBtn").addEventListener("click", () => openPersonalGearModal({}));
+    document.getElementById("personalBatchAddTripBtn").addEventListener("click", () => {
+      const ids = Array.from(state.personalSelectedIds);
+      if (!ids.length) return;
+      state.personalSelectedIds.clear();
+      addPersonalGearsToActivePack(ids);
+      renderPersonalGearView();
+    });
+
+    document.getElementById("personalGearListWrap").addEventListener("change", (e) => {
+      const chk = e.target.closest("[data-personal-check]");
+      if (chk) {
+        const id = chk.dataset.personalCheck;
+        if (chk.checked) state.personalSelectedIds.add(id);
+        else state.personalSelectedIds.delete(id);
+        document.getElementById("personalSelectedCount").textContent = state.personalSelectedIds.size;
+        document.getElementById("personalBatchAddTripBtn").disabled = state.personalSelectedIds.size === 0;
+        return;
+      }
+      const stSel = e.target.closest("[data-personal-status]");
+      if (stSel) {
+        const res = PG.updatePersonalGear(state.personalGear, stSel.dataset.personalStatus, { status: stSel.value });
+        if (res.ok) {
+          state.personalGear = res.list;
+          saveState();
+          updateStaticCountsAndBadges();
+          renderPersonalGearView();
+          renderCatalog();
+        }
+      }
+    });
+
+    document.getElementById("personalGearListWrap").addEventListener("click", (e) => {
+      const addTripBtn = e.target.closest("[data-personal-add-trip]");
+      if (addTripBtn) {
+        addPersonalGearsToActivePack([addTripBtn.dataset.personalAddTrip]);
+        return;
+      }
+      const editBtn = e.target.closest("[data-personal-edit]");
+      if (editBtn) {
+        openPersonalGearModal({ editId: editBtn.dataset.personalEdit });
+        return;
+      }
+      const delBtn = e.target.closest("[data-personal-delete]");
+      if (delBtn) {
+        deletePersonalGearById(delBtn.dataset.personalDelete);
+      }
     });
 
     // Global delegated clicks
@@ -2169,9 +2800,9 @@
       if (actionEl) {
         const { action, id } = actionEl.dataset;
         if (action === "detail") openDetailModal(id);
-        if (action === "edit-custom") {
+        if (action === "add-personal") {
           closeModal("detailModal");
-          openCustomGearModal(id);
+          openPersonalGearModal({ catalogGearId: id });
         }
         if (action === "compare") {
           toggleCompare(id);
@@ -2180,16 +2811,10 @@
           }
         }
         if (action === "add-pack") {
-          addToPack(id);
-          if (!document.getElementById("detailModal").classList.contains("hidden")) {
-            openDetailModal(id);
-          }
-          if (!document.getElementById("compareModal").classList.contains("hidden")) {
-            openCompareModal();
-          }
-          if (!document.getElementById("shellFinderModal").classList.contains("hidden")) {
-            renderShellFinder();
-          }
+          addCatalogGearToActivePack(id);
+          if (!document.getElementById("detailModal").classList.contains("hidden")) openDetailModal(id);
+          if (!document.getElementById("compareModal").classList.contains("hidden")) openCompareModal();
+          if (!document.getElementById("shellFinderModal").classList.contains("hidden")) renderShellFinder();
         }
         return;
       }
@@ -2225,7 +2850,7 @@
       }
     });
 
-    // Compare tray buttons
+    // Compare tray
     document.getElementById("clearCompareBtn").addEventListener("click", () => {
       state.compareIds = [];
       renderCompareTray();
@@ -2233,13 +2858,17 @@
     });
     document.getElementById("openCompareModalBtn").addEventListener("click", openCompareModal);
 
-    // Custom gear modal openers, submit, delete
-    document.getElementById("openCustomGearBtn").addEventListener("click", () => openCustomGearModal(null));
-    document.getElementById("packAddCustomBtn").addEventListener("click", () => openCustomGearModal(null));
-    document.getElementById("customGearForm").addEventListener("submit", handleCustomGearSubmit);
-    document.getElementById("deleteCustomGearBtn").addEventListener("click", handleDeleteCustomGear);
+    // Personal gear modal buttons
+    document.getElementById("openCustomGearBtn").addEventListener("click", () => openPersonalGearModal({}));
+    document.getElementById("packAddCustomBtn").addEventListener("click", () => openPersonalGearModal({}));
+    document.getElementById("tripAddItemBtn").addEventListener("click", () => openTripPickerModal({ mode: "add" }));
+    document.getElementById("customGearForm").addEventListener("submit", handlePersonalGearSubmit);
+    document.getElementById("deleteCustomGearBtn").addEventListener("click", () => {
+      const editId = document.getElementById("customGearForm").elements.editId.value;
+      if (editId) deletePersonalGearById(editId);
+    });
 
-    // Multi-pack switcher & management
+    // Multi-pack tabs & controls
     document.getElementById("packTabs").addEventListener("click", (e) => {
       const tab = e.target.closest("[data-switch-pack]");
       if (!tab) return;
@@ -2249,31 +2878,73 @@
       renderPack();
       renderCatalog();
     });
-
     document.getElementById("newPackBtn").addEventListener("click", createNewPack);
     document.getElementById("renamePackBtn").addEventListener("click", renameActivePack);
     document.getElementById("duplicatePackBtn").addEventListener("click", duplicateActivePack);
     document.getElementById("deletePackBtn").addEventListener("click", deleteActivePack);
 
+    // Trip metadata live updates
+    const updateTripMeta = () => {
+      const pack = getActivePack();
+      if (!pack) return;
+      pack.tripDate = document.getElementById("tripDateInput").value;
+      pack.days = Math.max(1, Math.floor(Number(document.getElementById("tripDaysInput").value) || 1));
+      pack.lodging = document.getElementById("tripLodgingInput").value;
+      const tKg = Number(document.getElementById("tripTargetKgInput").value);
+      pack.targetWeightG = Number.isFinite(tKg) && tKg > 0 ? Math.round(tKg * 1000) : null;
+      const minT = document.getElementById("tripMinTempInput").value;
+      const maxT = document.getElementById("tripMaxTempInput").value;
+      pack.minTempC = minT === "" ? null : Number(minT);
+      pack.maxTempC = maxT === "" ? null : Number(maxT);
+      pack.rainRisk = document.getElementById("tripRainInput").value;
+      pack.windLevel = document.getElementById("tripWindInput").value;
+      pack.notes = document.getElementById("tripNotesInput").value;
+      saveState();
+      renderPack();
+    };
+    document.getElementById("tripMetaForm").addEventListener("change", updateTripMeta);
+
+    // Quick consumables live updates (FR-05 6.34)
+    const updateConsumables = () => {
+      const pack = getActivePack();
+      if (!pack) return;
+      pack.consumables = {
+        waterMl: Math.max(0, Math.round(Number(document.getElementById("consWaterMl").value) || 0)),
+        foodG: Math.max(0, Math.round(Number(document.getElementById("consFoodG").value) || 0)),
+        fuelG: Math.max(0, Math.round(Number(document.getElementById("consFuelG").value) || 0)),
+        otherG: Math.max(0, Math.round(Number(document.getElementById("consOtherG").value) || 0))
+      };
+      saveState();
+      renderPack();
+    };
+    ["consWaterMl", "consFoodG", "consFuelG", "consOtherG"].forEach((id) => {
+      document.getElementById(id).addEventListener("input", updateConsumables);
+    });
+    document.querySelectorAll("[data-water-set]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.getElementById("consWaterMl").value = btn.dataset.waterSet;
+        updateConsumables();
+      });
+    });
+
     // Pack table interactions
     document.getElementById("packTableWrap").addEventListener("change", (e) => {
       const pack = getActivePack();
       if (!pack) return;
-
       const statusSel = e.target.closest("[data-pack-status]");
       if (statusSel) {
-        const item = pack.items.find((i) => i.gearId === statusSel.dataset.packStatus);
+        const item = pack.items.find((i) => i.id === statusSel.dataset.packStatus);
         if (item) {
           item.status = statusSel.value;
           saveState();
+          updateStaticCountsAndBadges();
           renderPack();
         }
         return;
       }
-
       const carrySel = e.target.closest("[data-pack-carry]");
       if (carrySel) {
-        const item = pack.items.find((i) => i.gearId === carrySel.dataset.packCarry);
+        const item = pack.items.find((i) => i.id === carrySel.dataset.packCarry);
         if (item) {
           item.carryType = carrySel.value;
           saveState();
@@ -2289,7 +2960,7 @@
       const qtyBtn = e.target.closest("[data-qty-delta]");
       if (qtyBtn) {
         const delta = Number(qtyBtn.dataset.qtyDelta);
-        const item = pack.items.find((i) => i.gearId === qtyBtn.dataset.id);
+        const item = pack.items.find((i) => i.id === qtyBtn.dataset.itemId);
         if (item) {
           item.qty = Math.max(1, item.qty + delta);
           saveState();
@@ -2299,18 +2970,49 @@
         return;
       }
 
+      const ovBtn = e.target.closest("[data-override-weight]");
+      if (ovBtn) {
+        const item = pack.items.find((i) => i.id === ovBtn.dataset.overrideWeight);
+        if (!item) return;
+        const raw = prompt(
+          `手动覆盖「${item.nameSnapshot}」在本行程中的单件重量（克 g）。\n留空并确定则恢复自动优先级（个人实称 > 官方参考）：`,
+          item.overrideWeightG ?? ""
+        );
+        if (raw === null) return;
+        const trimmed = raw.trim();
+        if (trimmed === "") {
+          item.overrideWeightG = null;
+        } else {
+          const val = Number(trimmed);
+          if (!Number.isFinite(val) || val <= 0) {
+            showToast("⚠ 重量必须为大于 0 的数字");
+            return;
+          }
+          item.overrideWeightG = Math.round(val);
+        }
+        saveState();
+        renderPack();
+        return;
+      }
+
+      const repBtn = e.target.closest("[data-pack-replace]");
+      if (repBtn) {
+        openTripPickerModal({ mode: "replace", replaceItemId: repBtn.dataset.packReplace });
+        return;
+      }
+
       const removeBtn = e.target.closest("[data-pack-remove]");
       if (removeBtn) {
-        pack.items = pack.items.filter((i) => i.gearId !== removeBtn.dataset.packRemove);
+        pack.items = pack.items.filter((i) => i.id !== removeBtn.dataset.packRemove);
         saveState();
         updateStaticCountsAndBadges();
         renderPack();
         renderCatalog();
-        showToast("已从当前清单移除");
+        showToast("已从当前行程移除");
       }
     });
 
-    // Pack header actions: Share Card, Markdown, JSON Export/Import, Clear
+    // Export / Backup / Clear
     document.getElementById("openShareCardBtn").addEventListener("click", openShareCardModal);
     document.getElementById("downloadShareCardBtn").addEventListener("click", downloadShareCardPNG);
     document.getElementById("shareThemePills").addEventListener("click", (e) => {
@@ -2324,7 +3026,21 @@
     });
 
     document.getElementById("exportMarkdownBtn").addEventListener("click", exportPackMarkdown);
+    document.getElementById("printTripBtn").addEventListener("click", () => window.print());
     document.getElementById("exportJsonBtn").addEventListener("click", exportBackupJSON);
+
+    // Requirements check quick action buttons
+    document.getElementById("tripRequirementsCard").addEventListener("click", (e) => {
+      const addOwned = e.target.closest("[data-req-add-owned]");
+      if (addOwned) {
+        addPersonalGearsToActivePack([addOwned.dataset.reqAddOwned]);
+        return;
+      }
+      const pickOpen = e.target.closest("[data-req-pick-open]");
+      if (pickOpen) {
+        openTripPickerModal({ mode: "add" });
+      }
+    });
     document.getElementById("importJsonBtn").addEventListener("click", () => {
       document.getElementById("importJsonInput").click();
     });
@@ -2333,41 +3049,33 @@
     document.getElementById("clearPackBtn").addEventListener("click", () => {
       const pack = getActivePack();
       if (!pack || !pack.items.length) return;
-      if (confirm(`确定要清空「${pack.name}」中的所有装备吗？（自定义收录的装备不会丢失）`)) {
+      if (confirm(`确定要清空「${pack.name}」中的所有装备吗？（个人装备库不受影响）`)) {
         pack.items = [];
         saveState();
         updateStaticCountsAndBadges();
         renderPack();
         renderCatalog();
-        showToast("当前清单已清空");
+        showToast("当前行程装备已清空");
       }
     });
 
-    // 3D Terrain Sandbox controls
+    // 3D Terrain controls
     document.getElementById("terrainTrailPills")?.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-terrain-trail]");
       if (!btn) return;
       state.activeTerrainTrailId = btn.dataset.terrainTrail;
       ensureTerrainViewer();
     });
-
     document.getElementById("terrainProgressSlider")?.addEventListener("input", (e) => {
-      if (!terrainViewer) return;
-      terrainViewer.setProgress(Number(e.target.value) / 100);
+      terrainViewer?.setProgress(Number(e.target.value) / 100);
     });
-
     document.getElementById("terrainWaypointPills")?.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-terrain-wp]");
-      if (!btn || !terrainViewer) return;
-      terrainViewer.selectWaypoint(Number(btn.dataset.terrainWp));
+      if (btn) terrainViewer?.selectWaypoint(Number(btn.dataset.terrainWp));
     });
-
     document.querySelectorAll("[data-terrain-cam]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        terrainViewer?.setCameraPreset(btn.dataset.terrainCam);
-      });
+      btn.addEventListener("click", () => terrainViewer?.setCameraPreset(btn.dataset.terrainCam));
     });
-
     document.querySelectorAll("[data-terrain-light]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const key = btn.dataset.terrainLight;
@@ -2377,7 +3085,6 @@
         terrainViewer?.setLighting(key);
       });
     });
-
     document.getElementById("terrainSpinBtn")?.addEventListener("click", (e) => {
       if (!terrainViewer) return;
       const spinning = terrainViewer.toggleSpin();
@@ -2385,7 +3092,7 @@
       e.currentTarget.textContent = spinning ? "⏸ 停止旋转" : "⟳ 自动旋转";
     });
 
-    // 3D Backpack Packing controls
+    // 3D Pack controls
     document.getElementById("pack3dModePills")?.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-pack3d-mode]");
       if (!btn) return;
@@ -2395,7 +3102,6 @@
       });
       pack3dViewer?.setViewMode(state.pack3dMode);
     });
-
     document.getElementById("pack3dHud")?.addEventListener("click", (e) => {
       const zoneBtn = e.target.closest("[data-pack3d-zone]");
       if (!zoneBtn) return;
@@ -2403,11 +3109,7 @@
       state.pack3dZone = state.pack3dZone === next && next !== "all" ? "all" : next;
       pack3dViewer?.setActiveZone(state.pack3dZone);
     });
-
-    document.getElementById("pack3dResetBtn")?.addEventListener("click", () => {
-      pack3dViewer?.resetCamera();
-    });
-
+    document.getElementById("pack3dResetBtn")?.addEventListener("click", () => pack3dViewer?.resetCamera());
     document.getElementById("pack3dSpinBtn")?.addEventListener("click", (e) => {
       if (!pack3dViewer) return;
       const spinning = pack3dViewer.toggleSpin();
@@ -2415,13 +3117,11 @@
       e.currentTarget.textContent = spinning ? "⏸ 停止旋转" : "⟳ 自动旋转";
     });
 
-    // Keep 3D canvases crisp on viewport resize
     window.addEventListener("resize", () => {
       if (state.activeView === "trails") terrainViewer?.resize();
       if (state.activeView === "mypack") pack3dViewer?.resize();
     });
 
-    // Esc key closes open modals
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         document.querySelectorAll(".modal-backdrop:not(.hidden)").forEach((m) => closeModal(m.id));
@@ -2431,11 +3131,21 @@
 
   // ---------- Init ----------
   function init() {
-    saveState(); // Persist any v1 -> v2 migration
+    populateBrandFilter();
     bindEvents();
     updateStaticCountsAndBadges();
     renderCatalog();
     renderCompareTray();
+
+    if (!storage.isAvailable()) {
+      showToast("⚠ 当前浏览器限制了本地存储，刷新后数据可能无法保留");
+    } else if (migrationResult.status === "migrated") {
+      showToast(
+        `已自动将 v${migrationResult.fromVersion} 数据安全迁移至 v0.3（个人装备 ${migrationResult.summary.personalCount} 件，行程 ${migrationResult.summary.packCount} 个）`
+      );
+    } else if (migrationResult.status === "failed") {
+      showToast(`⚠ 旧版数据迁移失败：${migrationResult.error}（已保留原始旧数据）`);
+    }
   }
 
   init();

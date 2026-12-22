@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>山径装备志 · TrailGear — 真实徒步体验的户外装备库与线路清单</title>
-  <link rel="stylesheet" href="styles.css?v=20261222p" />
+  <title>山径装备志 · TrailGear — 智能户外装备管理与徒步配装决策</title>
+  <link rel="stylesheet" href="styles.css?v=0.3.2" />
 </head>
 <body>
   <!-- Top Navigation -->
@@ -21,11 +21,12 @@
       <nav class="nav-tabs" aria-label="主导航">
         <button class="nav-tab active" data-view="catalog">装备库 <span class="badge" id="navCatalogCount">20</span></button>
         <button class="nav-tab" data-view="trails">线路清单 <span class="badge" id="navTrailsCount">3</span></button>
-        <button class="nav-tab" data-view="mypack">我的装备清单 <span class="badge badge-accent" id="navPackCount">0</span></button>
+        <button class="nav-tab" data-view="mygear">我的装备 <span class="badge" id="navPersonalCount">0</span></button>
+        <button class="nav-tab" data-view="mypack">我的行程 <span class="badge badge-accent" id="navPackCount">0</span></button>
       </nav>
 
       <div class="topbar-actions">
-        <button class="btn btn-outline btn-sm" id="openCustomGearBtn">+ 添加自定义装备</button>
+        <button class="btn btn-outline btn-sm" id="openCustomGearBtn">+ 录入我的装备</button>
       </div>
     </div>
   </header>
@@ -75,6 +76,16 @@
             <span class="search-icon" aria-hidden="true">⌕</span>
             <input type="text" id="searchInput" placeholder="搜品牌、型号、面料(如 GTX / 轻量化 / 武功山 / 帐篷)..." />
           </div>
+
+          <select id="brandFilter" aria-label="品牌筛选">
+            <option value="all">全部品牌</option>
+          </select>
+
+          <select id="ownedFilter" aria-label="拥有状态">
+            <option value="all">全部状态</option>
+            <option value="owned">仅看已拥有</option>
+            <option value="not-owned">仅看未拥有</option>
+          </select>
 
           <select id="priceFilter" aria-label="价格区间">
             <option value="all">全部价格</option>
@@ -153,17 +164,68 @@
       <div class="trails-list" id="trailsList"></div>
     </section>
 
-    <!-- ==================== VIEW 3: MY PACK ==================== -->
+    <!-- ==================== VIEW 3: MY PERSONAL GEAR (FR-03) ==================== -->
+    <section class="view-section" id="view-mygear">
+      <div class="section-head pack-header">
+        <div>
+          <h2>我的装备库</h2>
+          <p class="section-sub">统一管理你已拥有、想购买、待维修的个人装备实例；支持同型号多件、记录实称重量与实际入手价，与公共装备库独立隔离。</p>
+        </div>
+        <div class="pack-head-actions">
+          <button class="btn btn-primary btn-sm" id="personalAddCustomBtn">+ 手动添加自定义装备</button>
+          <button class="btn btn-outline btn-sm" id="personalBatchAddTripBtn" disabled>批量加入当前行程 (<span id="personalSelectedCount">0</span>)</button>
+        </div>
+      </div>
+
+      <div class="personal-stats-grid" id="personalStatsGrid"></div>
+
+      <div class="filter-controls personal-filter-bar">
+        <div class="search-box">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input type="text" id="personalSearchInput" placeholder="搜我的装备名称、品牌、尺码或备注..." />
+        </div>
+        <select id="personalCategoryFilter" aria-label="按分类筛选">
+          <option value="all">全部分类</option>
+          <option value="shell">冲锋衣</option>
+          <option value="insulation">保暖层</option>
+          <option value="pack">登山包</option>
+          <option value="footwear">徒步鞋</option>
+          <option value="sleep">睡眠/庇护</option>
+          <option value="accessories">配件/炉具</option>
+        </select>
+        <select id="personalStatusFilter" aria-label="按状态筛选">
+          <option value="all">全部状态</option>
+          <option value="owned">已拥有</option>
+          <option value="wishlist">想购买</option>
+          <option value="repair">待维修</option>
+          <option value="sold">已出售</option>
+          <option value="retired">已淘汰</option>
+        </select>
+        <select id="personalSortSelect" aria-label="排序">
+          <option value="recent">最近添加优先</option>
+          <option value="weight-asc">重量：从轻到重</option>
+          <option value="weight-desc">重量：从重到轻</option>
+          <option value="price-desc">入手价：从高到低</option>
+          <option value="price-asc">入手价：从低到高</option>
+        </select>
+      </div>
+
+      <div class="pack-table-wrap" id="personalGearListWrap"></div>
+    </section>
+
+    <!-- ==================== VIEW 4: MY TRIPS & PACKING (FR-04 / FR-05) ==================== -->
     <section class="view-section" id="view-mypack">
       <div class="section-head pack-header">
         <div>
-          <h2>我的装备清单</h2>
-          <p class="section-sub">支持按行程拆分多个背包，区分基础背负 / 穿戴 / 消耗品重量，并一键生成小红书分享长图或 JSON 备份。</p>
+          <h2>我的行程与配装</h2>
+          <p class="section-sub">每个行程独立保存出行环境、目标负重与水/食/燃料消耗品，实时按「手动覆盖 &gt; 个人实称 &gt; 公共参考」计算出发负重。</p>
         </div>
         <div class="pack-head-actions">
-          <button class="btn btn-primary btn-sm" id="packAddCustomBtn">+ 录入我的装备</button>
+          <button class="btn btn-primary btn-sm" id="tripAddItemBtn">+ 添加装备到行程</button>
+          <button class="btn btn-outline btn-sm" id="packAddCustomBtn">+ 录入自定义装备</button>
           <button class="btn btn-accent btn-sm" id="openShareCardBtn">生成分享长图</button>
           <button class="btn btn-outline btn-sm" id="exportMarkdownBtn">复制 Markdown</button>
+          <button class="btn btn-outline btn-sm" id="printTripBtn">打印清单</button>
           <button class="btn btn-outline btn-sm" id="exportJsonBtn">导出备份</button>
           <button class="btn btn-outline btn-sm" id="importJsonBtn">导入备份</button>
           <input type="file" id="importJsonInput" accept="application/json,.json" class="hidden" />
@@ -172,39 +234,119 @@
 
       <!-- Multi-Pack Switcher Bar -->
       <div class="pack-switcher-bar">
-        <div class="pack-tabs" id="packTabs" role="tablist" aria-label="行程背包列表"></div>
+        <div class="pack-tabs" id="packTabs" role="tablist" aria-label="行程列表"></div>
         <div class="pack-manage-actions">
-          <button class="btn btn-outline btn-xs" id="newPackBtn">+ 新建行程清单</button>
+          <button class="btn btn-outline btn-xs" id="newPackBtn">+ 新建空白行程</button>
           <button class="btn btn-ghost btn-xs" id="renamePackBtn">重命名</button>
-          <button class="btn btn-ghost btn-xs" id="duplicatePackBtn">复制一份</button>
-          <button class="btn btn-ghost btn-xs danger-text" id="deletePackBtn">删除清单</button>
+          <button class="btn btn-ghost btn-xs" id="duplicatePackBtn">复制行程</button>
+          <button class="btn btn-ghost btn-xs danger-text" id="deletePackBtn">删除行程</button>
           <button class="btn btn-ghost btn-xs danger-text" id="clearPackBtn">清空装备</button>
         </div>
       </div>
 
-      <!-- Pack Summary Dashboard -->
-      <div class="pack-dashboard" id="packDashboard">
+      <!-- Trip Metadata & Environment Settings (FR-04 6.22) -->
+      <details class="trip-meta-card" id="tripMetaCard" open>
+        <summary class="trip-meta-summary">
+          <span><strong>行程基本信息与环境设定</strong> <small id="tripMetaBrief" class="trip-meta-brief"></small></span>
+          <span class="trip-meta-toggle-hint">点击展开/收起</span>
+        </summary>
+        <div class="trip-meta-grid" id="tripMetaForm">
+          <label>出行日期<input type="date" id="tripDateInput" /></label>
+          <label>出行天数<input type="number" id="tripDaysInput" min="1" max="60" value="2" /></label>
+          <label>住宿方式
+            <select id="tripLodgingInput">
+              <option value="camp">自背露营 (帐篷)</option>
+              <option value="inn">轻装客栈 / 民宿</option>
+              <option value="dayhike">一日轻徒步</option>
+            </select>
+          </label>
+          <label>目标出发负重 (kg)<input type="number" id="tripTargetKgInput" min="1" max="40" step="0.5" value="8" /></label>
+          <label>预计最低温 (°C)<input type="number" id="tripMinTempInput" min="-40" max="45" placeholder="例如 -2" /></label>
+          <label>预计最高温 (°C)<input type="number" id="tripMaxTempInput" min="-30" max="50" placeholder="例如 18" /></label>
+          <label>降水风险
+            <select id="tripRainInput">
+              <option value="low">低（晴朗干燥）</option>
+              <option value="medium">中（局地阵雨）</option>
+              <option value="high">高（持续降雨/山脊雷雨）</option>
+            </select>
+          </label>
+          <label>风力情况
+            <select id="tripWindInput">
+              <option value="low">微风</option>
+              <option value="medium">中等山风</option>
+              <option value="high">强风/垭口阵风</option>
+            </select>
+          </label>
+          <label class="trip-meta-wide">行程备注<input type="text" id="tripNotesInput" placeholder="记录集合点、补水点或特殊注意事项..." /></label>
+        </div>
+      </details>
+
+      <!-- Pack Summary Dashboard (FR-05) -->
+      <div class="pack-dashboard pack-dashboard-4" id="packDashboard">
         <div class="dash-metric">
-          <span class="dash-label">基础背负重量 (Base Weight)</span>
+          <span class="dash-label">基础重量 (Base Weight)</span>
           <strong class="dash-value" id="packBaseWeight">0.00 kg</strong>
           <span class="dash-sub" id="packWeightTier">还没有添加装备</span>
         </div>
+        <div class="dash-metric" id="packWeightTargetCard">
+          <span class="dash-label">出发负重 (基础 + 消耗品)</span>
+          <strong class="dash-value" id="packDepartWeight">0.00 kg</strong>
+          <div class="target-progress-track"><div class="target-progress-fill" id="packTargetBar"></div></div>
+          <span class="dash-sub" id="packTargetHint">目标 8.00 kg</span>
+        </div>
         <div class="dash-metric">
-          <span class="dash-label">总出发重量（含穿戴与消耗品）</span>
+          <span class="dash-label">总携行重量 (含穿戴在身)</span>
           <strong class="dash-value" id="packTotalWeight">0.00 kg</strong>
           <span class="dash-sub" id="packCarrySplit">穿戴 0 g · 消耗品 0 g</span>
         </div>
         <div class="dash-metric">
-          <span class="dash-label">装备总预算</span>
+          <span class="dash-label">行程预算与准备状态</span>
           <strong class="dash-value" id="packTotalPrice">¥0</strong>
-          <span class="dash-sub" id="packOwnedSummary">已拥有 0 项 · 计划购入 0 项</span>
+          <span class="dash-sub" id="packOwnedSummary">已装包 0 · 已准备 0 · 待购 0</span>
         </div>
         <div class="dash-metric dash-breakdown">
-          <span class="dash-label">基础背负各类别重量占比</span>
+          <div class="dash-breakdown-head">
+            <span class="dash-label">基础背负各类别重量占比</span>
+            <span class="weight-completeness-badge" id="weightCompletenessBadge">重量完整度 100%</span>
+          </div>
           <div class="weight-bar" id="weightBar"></div>
           <div class="weight-legend" id="weightLegend"></div>
         </div>
       </div>
+
+      <!-- Quick Consumables Calculator (FR-05 6.34) -->
+      <section class="consumables-card" aria-label="消耗品重量快速计算">
+        <div class="consumables-head">
+          <div>
+            <strong>消耗品快速计重（计入出发负重）</strong>
+            <span class="consumables-note">水按 1L ≈ 1kg 估算，水袋/水瓶容器重量请在下方装备清单中单独计入。</span>
+          </div>
+          <span class="num consumables-total" id="quickConsumablesTotal">小计 0 g</span>
+        </div>
+        <div class="consumables-grid">
+          <div class="cons-field">
+            <label for="consWaterMl">饮用水 (ml)</label>
+            <input type="number" id="consWaterMl" min="0" max="15000" step="100" value="0" />
+            <div class="cons-quick-btns">
+              <button type="button" class="btn btn-ghost btn-xs" data-water-set="1000">1L</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-water-set="1500">1.5L</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-water-set="2000">2L</button>
+            </div>
+          </div>
+          <div class="cons-field">
+            <label for="consFoodG">食物 / 路餐 (g)</label>
+            <input type="number" id="consFoodG" min="0" max="20000" step="50" value="0" />
+          </div>
+          <div class="cons-field">
+            <label for="consFuelG">燃料 / 气罐净重 (g)</label>
+            <input type="number" id="consFuelG" min="0" max="5000" step="10" value="0" />
+          </div>
+          <div class="cons-field">
+            <label for="consOtherG">其他消耗品 (g)</label>
+            <input type="number" id="consOtherG" min="0" max="10000" step="10" value="0" />
+          </div>
+        </div>
+      </section>
 
       <!-- Concrete 3D Backpack Packing & Center-of-Gravity Simulator -->
       <section class="studio-3d-card pack-3d-card" aria-label="3D 登山包立体打包与重心模拟">
@@ -232,6 +374,9 @@
           <aside class="studio-3d-hud" id="pack3dHud"></aside>
         </div>
       </section>
+
+      <!-- Gear Missing & Safety Readiness Check (FR-06) -->
+      <section class="req-card" id="tripRequirementsCard" aria-label="装备缺失与准备进度检查"></section>
 
       <!-- Pack Items Table/List -->
       <div class="pack-table-wrap" id="packTableWrap"></div>
@@ -268,19 +413,20 @@
     </div>
   </div>
 
-  <!-- Modal: Add / Edit Custom Gear -->
+  <!-- Modal: Add / Edit Personal Gear (FR-03) -->
   <div class="modal-backdrop hidden" id="customGearModal" role="dialog" aria-modal="true" aria-labelledby="customGearTitle">
     <div class="modal-card modal-md">
       <div class="modal-header">
-        <h3 id="customGearTitle">添加我的自定义装备</h3>
+        <h3 id="customGearTitle">录入我的装备</h3>
         <button class="modal-close" data-close="customGearModal" aria-label="关闭">✕</button>
       </div>
       <form id="customGearForm" class="custom-form">
         <input type="hidden" name="editId" value="" />
+        <input type="hidden" name="catalogGearId" value="" />
         <div class="form-row">
           <label>
             装备名称 *
-            <input type="text" name="name" required placeholder="例如：黑钻 Spot 400 头灯 / 路餐水袋" />
+            <input type="text" name="name" required placeholder="例如：黑钻 Spot 400 头灯 / 钛水壶" />
           </label>
           <label>
             品牌 *
@@ -301,8 +447,47 @@
             </select>
           </label>
           <label>
-            携带属性
-            <select name="carryType">
+            装备状态 *
+            <select name="status" required>
+              <option value="owned" selected>已拥有</option>
+              <option value="wishlist">想购买</option>
+              <option value="repair">待维修</option>
+              <option value="sold">已出售</option>
+              <option value="retired">已淘汰</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label>
+            实称重量 (克 g，未知可留空)
+            <input type="number" name="actualWeight" min="1" max="30000" placeholder="例如：268" />
+          </label>
+          <label>
+            实际入手价 (元 ¥，未知可留空)
+            <input type="number" name="purchasePrice" min="0" max="200000" placeholder="例如：980" />
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label>
+            数量 *
+            <input type="number" name="quantity" min="1" max="99" value="1" required />
+          </label>
+          <label>
+            尺码 / 规格（可选）
+            <input type="text" name="size" placeholder="例如：M / 42码 / 33L" />
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label>
+            购买日期（可选）
+            <input type="date" name="purchaseDate" />
+          </label>
+          <label>
+            默认携带属性
+            <select name="defaultCarry">
               <option value="base" selected>基础背负 (包内)</option>
               <option value="worn">穿戴在身 (衣/鞋/杖)</option>
               <option value="consumable">消耗品 (水/食物/气罐)</option>
@@ -310,50 +495,57 @@
           </label>
         </div>
 
-        <div class="form-row">
-          <label>
-            实称重量 (克 g) *
-            <input type="number" name="weightG" min="1" max="20000" required placeholder="例如：86" />
-          </label>
-          <label>
-            参考价格 (元 ¥)
-            <input type="number" name="price" min="0" max="100000" value="0" placeholder="例如：320" />
-          </label>
-        </div>
-
-        <div class="form-row">
-          <label>
-            材质 / 关键参数（可选）
-            <input type="text" name="membrane" placeholder="例如：GORE-TEX 3L / 钛合金" />
-          </label>
-          <label id="customStatusField">
-            清单初始状态
-            <select name="status">
-              <option value="owned">已拥有</option>
-              <option value="packed">✓ 已装包</option>
-              <option value="wishlist">计划购入</option>
-            </select>
-          </label>
-        </div>
-
         <label>
-          使用体验 / 备注（可选）
-          <textarea name="notes" rows="3" placeholder="记录真实使用感受、尺码建议或打算带去哪条线..."></textarea>
+          个人备注（可选）
+          <textarea name="notes" rows="2" placeholder="记录入手渠道、磨损情况、实测感受等..."></textarea>
         </label>
 
-        <label class="checkbox-row">
-          <input type="checkbox" name="alsoAddToCatalog" checked />
-          <span>同时显示在「装备库」中（带“我的收录”标签，仅本地可见）</span>
+        <label class="checkbox-row" id="alsoAddToTripWrap">
+          <input type="checkbox" name="alsoAddToTrip" />
+          <span>保存后同时加入当前激活的行程清单</span>
         </label>
 
         <div class="form-actions form-actions-between">
-          <button type="button" class="btn btn-ghost danger-text hidden" id="deleteCustomGearBtn">删除这件自录装备</button>
+          <button type="button" class="btn btn-ghost danger-text hidden" id="deleteCustomGearBtn">删除这件个人装备</button>
           <div class="form-actions-right">
             <button type="button" class="btn btn-ghost" data-close="customGearModal">取消</button>
-            <button type="submit" class="btn btn-primary" id="customGearSubmitBtn">保存到当前清单</button>
+            <button type="submit" class="btn btn-primary" id="customGearSubmitBtn">保存到我的装备库</button>
           </div>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Modal: Merge Conflict Resolution (FR-04 6.26) -->
+  <div class="modal-backdrop hidden" id="mergeConflictModal" role="dialog" aria-modal="true" aria-labelledby="mergeConflictTitle">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3 id="mergeConflictTitle">合并行程清单 · 发现重复装备</h3>
+        <button class="modal-close" data-close="mergeConflictModal" aria-label="关闭">✕</button>
+      </div>
+      <div id="mergeConflictBody"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Replace / Add Trip Gear -->
+  <div class="modal-backdrop hidden" id="tripPickerModal" role="dialog" aria-modal="true" aria-labelledby="tripPickerTitle">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3 id="tripPickerTitle">选择装备</h3>
+        <button class="modal-close" data-close="tripPickerModal" aria-label="关闭">✕</button>
+      </div>
+      <div id="tripPickerBody"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Backup Import Mode & Conflict Strategy (FR-11) -->
+  <div class="modal-backdrop hidden" id="backupImportModal" role="dialog" aria-modal="true" aria-labelledby="backupImportTitle">
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <h3 id="backupImportTitle">恢复本地备份</h3>
+        <button class="modal-close" data-close="backupImportModal" aria-label="关闭">✕</button>
+      </div>
+      <div id="backupImportBody"></div>
     </div>
   </div>
 
@@ -432,15 +624,24 @@
   <!-- Footer -->
   <footer class="footer">
     <div class="container footer-inner">
-      <p><strong>山径装备志 · 纯前端进阶版 (v0.2 MVP)</strong> — 零构建纯前端应用，所有多行程清单与自定义装备保存在浏览器 LocalStorage 中。</p>
-      <p class="footer-note">免责提示：装备参考价与重量为公开资料整理的演示数据，选购请以品牌官方最新参数为准。建议定期点击「导出备份」保存个人装备库。</p>
+      <p><strong>山径装备志 · v0.3</strong> — 零构建纯前端应用，标准化装备数据、个人装备资产库、动态行程配重与缺失检查全部保存在浏览器 LocalStorage 中。</p>
+      <p class="footer-note">免责提示：装备参考参数与编辑评价已明确区分来源，选购请以品牌官方最新参数为准；装备准备进度不代表户外安全保证，请结合实时天气与个人体能谨慎出行。</p>
     </div>
   </footer>
 
-  <script src="data.js?v=20261222p"></script>
-  <script src="brand-logos.js?v=20261222p"></script>
-  <script src="webgl-core.js?v=20261222p"></script>
-  <script src="3d-scenes.js?v=20261222p"></script>
-  <script src="app.js?v=20261222p"></script>
+  <script src="js/validation.js?v=0.3.2"></script>
+  <script src="js/weight.js?v=0.3.2"></script>
+  <script src="js/storage.js?v=0.3.2"></script>
+  <script src="js/migration.js?v=0.3.2"></script>
+  <script src="js/personal-gear.js?v=0.3.2"></script>
+  <script src="js/packing-list.js?v=0.3.2"></script>
+  <script src="js/requirements.js?v=0.3.2"></script>
+  <script src="js/compare.js?v=0.3.2"></script>
+  <script src="js/export.js?v=0.3.2"></script>
+  <script src="data.js?v=0.3.2"></script>
+  <script src="brand-logos.js?v=0.3.2"></script>
+  <script src="webgl-core.js?v=0.3.2"></script>
+  <script src="3d-scenes.js?v=0.3.2"></script>
+  <script src="app.js?v=0.3.2"></script>
 </body>
 </html>
