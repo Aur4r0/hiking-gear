@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>山径装备志 · TrailGear — 真实徒步体验的户外装备库与线路清单</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Top Navigation -->
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="#" class="brand" id="brandHomeBtn">
+        <span class="brand-mark" aria-hidden="true">▲</span>
+        <span class="brand-text">
+          <strong>山径装备志</strong>
+          <small>TRAILGEAR · 实测装备与线路清单</small>
+        </span>
+      </a>
+
+      <nav class="nav-tabs" aria-label="主导航">
+        <button class="nav-tab active" data-view="catalog">装备库 <span class="badge" id="navCatalogCount">20</span></button>
+        <button class="nav-tab" data-view="trails">线路清单 <span class="badge" id="navTrailsCount">3</span></button>
+        <button class="nav-tab" data-view="mypack">我的装备清单 <span class="badge badge-accent" id="navPackCount">0</span></button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="btn btn-outline btn-sm" id="openCustomGearBtn">+ 添加自定义装备</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Banner (Compact & Editorial) -->
+  <section class="hero" id="heroSection">
+    <div class="container hero-inner">
+      <div class="hero-copy">
+        <div class="eyebrow">不是搬运参数表 · 而是「哪条线该带什么」</div>
+        <h1>挑对一件装备，少背两斤弯路</h1>
+        <p class="hero-desc">
+          收录主流户外品牌核心装备的<strong>真实上山体感、横向参数对比</strong>与<strong>经典线路实战清单</strong>。支持多行程背包管理、基础/穿戴/消耗品精准计重，并一键导出小红书/知乎长图与 Markdown。
+        </p>
+        <div class="hero-cta">
+          <button class="btn btn-primary" id="openShellFinderBtn">✦ 30 秒帮我挑冲锋衣</button>
+          <button class="btn btn-outline" data-jump="catalog">浏览 10 款实测冲锋衣</button>
+          <button class="btn btn-ghost" data-jump="trails">看经典线路怎么配</button>
+        </div>
+      </div>
+
+      <div class="hero-stats" aria-label="站点概览">
+        <div class="stat-card">
+          <span class="stat-num"><span id="heroShellCount">10</span><small>款</small></span>
+          <span class="stat-label">首期深评冲锋衣</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-num"><span id="heroTrailCount">3</span><small>条</small></span>
+          <span class="stat-label">实测线路清单</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-num">100<small>%</small></span>
+          <span class="stat-label">本地隐私存储 · 零后端</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Content -->
+  <main class="container main-content">
+    <!-- ==================== VIEW 1: CATALOG ==================== -->
+    <section class="view-section active" id="view-catalog">
+      <div class="filter-bar">
+        <div class="category-pills" id="categoryPills" role="tablist" aria-label="装备分类"></div>
+
+        <div class="filter-controls">
+          <div class="search-box">
+            <span class="search-icon" aria-hidden="true">⌕</span>
+            <input type="text" id="searchInput" placeholder="搜品牌、型号、面料(如 GTX / 轻量化 / 武功山 / 帐篷)..." />
+          </div>
+
+          <select id="priceFilter" aria-label="价格区间">
+            <option value="all">全部价格</option>
+            <option value="under1000">¥1,000 以下</option>
+            <option value="1000-2000">¥1,000 – ¥2,000</option>
+            <option value="2000-3500">¥2,000 – ¥3,500</option>
+            <option value="over3500">¥3,500 以上</option>
+          </select>
+
+          <select id="sortSelect" aria-label="排序方式">
+            <option value="rating-desc">综合推荐优先</option>
+            <option value="weight-asc">重量：从轻到重</option>
+            <option value="price-asc">价格：从低到高</option>
+            <option value="price-desc">价格：从高到低</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="results-meta">
+        <span id="resultsCount">共找到 20 件装备</span>
+        <span class="hint-text">提示：点击卡片右上角「+ 对比」可最多横向对比 4 款装备 · 自录装备支持随时编辑删除</span>
+      </div>
+
+      <div class="gear-grid" id="gearGrid"></div>
+    </section>
+
+    <!-- ==================== VIEW 2: TRAIL GUIDES ==================== -->
+    <section class="view-section" id="view-trails">
+      <div class="section-head">
+        <div>
+          <h2>线路 + 装备实战清单</h2>
+          <p class="section-sub">先在 3D 地形沙盘里看海拔起伏与沿线天气，再决定带什么。点击「导入为独立清单」可自动创建该线路专属背包。</p>
+        </div>
+      </div>
+
+      <!-- Concrete 3D Alpine Terrain Sandbox -->
+      <section class="studio-3d-card" aria-label="3D 线路山脊地形沙盘">
+        <div class="studio-3d-header">
+          <div>
+            <span class="studio-3d-kicker">WebGL GPU 实时地形 · 离线零依赖</span>
+            <h3>拖动山体看海拔落差，点击地标看该点穿脱装备方案</h3>
+          </div>
+          <div class="studio-3d-trail-pills" id="terrainTrailPills"></div>
+        </div>
+
+        <div class="studio-3d-body">
+          <div class="viewport-3d-wrap">
+            <canvas id="trailTerrainCanvas" class="viewport-3d-canvas"></canvas>
+            <div class="viewport-toolbar">
+              <button type="button" class="vp-btn" data-terrain-cam="iso">默认等轴视角</button>
+              <button type="button" class="vp-btn" data-terrain-cam="side">海拔剖面侧视</button>
+              <button type="button" class="vp-btn" data-terrain-cam="top">高空俯视</button>
+              <span class="vp-divider" aria-hidden="true"></span>
+              <button type="button" class="vp-btn active" data-terrain-light="golden">日照金山</button>
+              <button type="button" class="vp-btn" data-terrain-light="morning">晨曦</button>
+              <button type="button" class="vp-btn" data-terrain-light="noon">正午</button>
+              <button type="button" class="vp-btn" id="terrainSpinBtn">⟳ 自动旋转</button>
+            </div>
+          </div>
+
+          <aside class="studio-3d-hud" id="terrainHud">
+            <div class="hud-slider-block">
+              <div class="hud-slider-head">
+                <span>沿线模拟行进</span>
+                <strong class="num" id="terrainProgressLabel">海拔 — m</strong>
+              </div>
+              <input type="range" id="terrainProgressSlider" min="0" max="100" value="33" />
+              <div class="hud-wp-pills" id="terrainWaypointPills"></div>
+            </div>
+
+            <div class="hud-detail-card" id="terrainWaypointCard"></div>
+          </aside>
+        </div>
+      </section>
+
+      <div class="trails-list" id="trailsList"></div>
+    </section>
+
+    <!-- ==================== VIEW 3: MY PACK ==================== -->
+    <section class="view-section" id="view-mypack">
+      <div class="section-head pack-header">
+        <div>
+          <h2>我的装备清单</h2>
+          <p class="section-sub">支持按行程拆分多个背包，区分基础背负 / 穿戴 / 消耗品重量，并一键生成小红书分享长图或 JSON 备份。</p>
+        </div>
+        <div class="pack-head-actions">
+          <button class="btn btn-primary btn-sm" id="packAddCustomBtn">+ 录入我的装备</button>
+          <button class="btn btn-accent btn-sm" id="openShareCardBtn">生成分享长图</button>
+          <button class="btn btn-outline btn-sm" id="exportMarkdownBtn">复制 Markdown</button>
+          <button class="btn btn-outline btn-sm" id="exportJsonBtn">导出备份</button>
+          <button class="btn btn-outline btn-sm" id="importJsonBtn">导入备份</button>
+          <input type="file" id="importJsonInput" accept="application/json,.json" class="hidden" />
+        </div>
+      </div>
+
+      <!-- Multi-Pack Switcher Bar -->
+      <div class="pack-switcher-bar">
+        <div class="pack-tabs" id="packTabs" role="tablist" aria-label="行程背包列表"></div>
+        <div class="pack-manage-actions">
+          <button class="btn btn-outline btn-xs" id="newPackBtn">+ 新建行程清单</button>
+          <button class="btn btn-ghost btn-xs" id="renamePackBtn">重命名</button>
+          <button class="btn btn-ghost btn-xs" id="duplicatePackBtn">复制一份</button>
+          <button class="btn btn-ghost btn-xs danger-text" id="deletePackBtn">删除清单</button>
+          <button class="btn btn-ghost btn-xs danger-text" id="clearPackBtn">清空装备</button>
+        </div>
+      </div>
+
+      <!-- Pack Summary Dashboard -->
+      <div class="pack-dashboard" id="packDashboard">
+        <div class="dash-metric">
+          <span class="dash-label">基础背负重量 (Base Weight)</span>
+          <strong class="dash-value" id="packBaseWeight">0.00 kg</strong>
+          <span class="dash-sub" id="packWeightTier">还没有添加装备</span>
+        </div>
+        <div class="dash-metric">
+          <span class="dash-label">总出发重量（含穿戴与消耗品）</span>
+          <strong class="dash-value" id="packTotalWeight">0.00 kg</strong>
+          <span class="dash-sub" id="packCarrySplit">穿戴 0 g · 消耗品 0 g</span>
+        </div>
+        <div class="dash-metric">
+          <span class="dash-label">装备总预算</span>
+          <strong class="dash-value" id="packTotalPrice">¥0</strong>
+          <span class="dash-sub" id="packOwnedSummary">已拥有 0 项 · 计划购入 0 项</span>
+        </div>
+        <div class="dash-metric dash-breakdown">
+          <span class="dash-label">基础背负各类别重量占比</span>
+          <div class="weight-bar" id="weightBar"></div>
+          <div class="weight-legend" id="weightLegend"></div>
+        </div>
+      </div>
+
+      <!-- Concrete 3D Backpack Packing & Center-of-Gravity Simulator -->
+      <section class="studio-3d-card pack-3d-card" aria-label="3D 登山包立体打包与重心模拟">
+        <div class="studio-3d-header">
+          <div>
+            <span class="studio-3d-kicker">3D 立体打包与重心模拟 · 实时联动当前清单</span>
+            <h3>直观看到每件装备装在哪个仓，检查重心是否贴背</h3>
+          </div>
+          <div class="pack-3d-mode-pills" id="pack3dModePills">
+            <button type="button" class="pill active" data-pack3d-mode="xray">透视剖面</button>
+            <button type="button" class="pill" data-pack3d-mode="exploded">爆炸拆解</button>
+            <button type="button" class="pill" data-pack3d-mode="solid">实体外观</button>
+          </div>
+        </div>
+
+        <div class="studio-3d-body">
+          <div class="viewport-3d-wrap">
+            <canvas id="pack3dCanvas" class="viewport-3d-canvas"></canvas>
+            <div class="viewport-toolbar">
+              <button type="button" class="vp-btn" id="pack3dResetBtn">重置视角</button>
+              <button type="button" class="vp-btn" id="pack3dSpinBtn">⟳ 自动旋转</button>
+            </div>
+          </div>
+
+          <aside class="studio-3d-hud" id="pack3dHud"></aside>
+        </div>
+      </section>
+
+      <!-- Pack Items Table/List -->
+      <div class="pack-table-wrap" id="packTableWrap"></div>
+    </section>
+  </main>
+
+  <!-- Floating Compare Tray -->
+  <div class="compare-tray hidden" id="compareTray" role="region" aria-label="装备对比栏">
+    <div class="container compare-tray-inner">
+      <div class="compare-items-preview" id="comparePreview"></div>
+      <div class="compare-tray-actions">
+        <button class="btn btn-ghost btn-sm" id="clearCompareBtn">清空</button>
+        <button class="btn btn-accent btn-sm" id="openCompareModalBtn">开始横向对比 (<span id="compareCount">0</span>/4)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Gear Detail -->
+  <div class="modal-backdrop hidden" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+    <div class="modal-card modal-lg">
+      <button class="modal-close" data-close="detailModal" aria-label="关闭">✕</button>
+      <div id="detailModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Side-by-Side Comparison -->
+  <div class="modal-backdrop hidden" id="compareModal" role="dialog" aria-modal="true" aria-labelledby="compareTitle">
+    <div class="modal-card modal-xl">
+      <div class="modal-header">
+        <h3 id="compareTitle">装备横向参数与实测对比</h3>
+        <button class="modal-close" data-close="compareModal" aria-label="关闭">✕</button>
+      </div>
+      <div class="compare-table-wrap" id="compareModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Add / Edit Custom Gear -->
+  <div class="modal-backdrop hidden" id="customGearModal" role="dialog" aria-modal="true" aria-labelledby="customGearTitle">
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <h3 id="customGearTitle">添加我的自定义装备</h3>
+        <button class="modal-close" data-close="customGearModal" aria-label="关闭">✕</button>
+      </div>
+      <form id="customGearForm" class="custom-form">
+        <input type="hidden" name="editId" value="" />
+        <div class="form-row">
+          <label>
+            装备名称 *
+            <input type="text" name="name" required placeholder="例如：黑钻 Spot 400 头灯 / 路餐水袋" />
+          </label>
+          <label>
+            品牌 *
+            <input type="text" name="brand" required placeholder="例如：Black Diamond / 自备" />
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label>
+            分类 *
+            <select name="category" required>
+              <option value="shell">冲锋衣</option>
+              <option value="insulation">保暖层</option>
+              <option value="pack">登山包</option>
+              <option value="footwear">徒步鞋</option>
+              <option value="sleep">睡眠/庇护</option>
+              <option value="accessories" selected>配件/炉具</option>
+            </select>
+          </label>
+          <label>
+            携带属性
+            <select name="carryType">
+              <option value="base" selected>基础背负 (包内)</option>
+              <option value="worn">穿戴在身 (衣/鞋/杖)</option>
+              <option value="consumable">消耗品 (水/食物/气罐)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label>
+            实称重量 (克 g) *
+            <input type="number" name="weightG" min="1" max="20000" required placeholder="例如：86" />
+          </label>
+          <label>
+            参考价格 (元 ¥)
+            <input type="number" name="price" min="0" max="100000" value="0" placeholder="例如：320" />
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label>
+            材质 / 关键参数（可选）
+            <input type="text" name="membrane" placeholder="例如：GORE-TEX 3L / 钛合金" />
+          </label>
+          <label id="customStatusField">
+            清单初始状态
+            <select name="status">
+              <option value="owned">已拥有</option>
+              <option value="packed">✓ 已装包</option>
+              <option value="wishlist">计划购入</option>
+            </select>
+          </label>
+        </div>
+
+        <label>
+          使用体验 / 备注（可选）
+          <textarea name="notes" rows="3" placeholder="记录真实使用感受、尺码建议或打算带去哪条线..."></textarea>
+        </label>
+
+        <label class="checkbox-row">
+          <input type="checkbox" name="alsoAddToCatalog" checked />
+          <span>同时显示在「装备库」中（带“我的收录”标签，仅本地可见）</span>
+        </label>
+
+        <div class="form-actions form-actions-between">
+          <button type="button" class="btn btn-ghost danger-text hidden" id="deleteCustomGearBtn">删除这件自录装备</button>
+          <div class="form-actions-right">
+            <button type="button" class="btn btn-ghost" data-close="customGearModal">取消</button>
+            <button type="submit" class="btn btn-primary" id="customGearSubmitBtn">保存到当前清单</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: 30s Shell Finder Wizard -->
+  <div class="modal-backdrop hidden" id="shellFinderModal" role="dialog" aria-modal="true" aria-labelledby="shellFinderTitle">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3 id="shellFinderTitle">✦ 30 秒帮我挑冲锋衣</h3>
+        <button class="modal-close" data-close="shellFinderModal" aria-label="关闭">✕</button>
+      </div>
+      <div class="finder-body">
+        <p class="finder-intro">按你的真实预算、主要线路和最在意的体感维度，从 10 款实测冲锋衣中筛出最匹配的 Top 3。</p>
+
+        <div class="finder-controls">
+          <div class="finder-group">
+            <span class="finder-label">1. 你的预算上限</span>
+            <div class="finder-pills" data-finder-key="budget">
+              <button type="button" class="pill" data-val="under1000">¥1,000 以内</button>
+              <button type="button" class="pill active" data-val="1000-2000">¥1,000 – ¥2,000</button>
+              <button type="button" class="pill" data-val="2000-3500">¥2,000 – ¥3,500</button>
+              <button type="button" class="pill" data-val="unlimited">预算不限 · 一步到位</button>
+            </div>
+          </div>
+
+          <div class="finder-group">
+            <span class="finder-label">2. 主要打算走哪类线路</span>
+            <div class="finder-pills" data-finder-key="scene">
+              <button type="button" class="pill" data-val="light">周末轻徒步 / 虎跳峡客栈线</button>
+              <button type="button" class="pill active" data-val="ridge">武功山 / 南方多雨山脊</button>
+              <button type="button" class="pill" data-val="alpine">雨崩 / 高海拔重装或风雪</button>
+            </div>
+          </div>
+
+          <div class="finder-group">
+            <span class="finder-label">3. 最看重哪一点</span>
+            <div class="finder-pills" data-finder-key="priority">
+              <button type="button" class="pill active" data-val="lightweight">极致轻量化好收纳</button>
+              <button type="button" class="pill" data-val="breathable">爬升透气不闷汗</button>
+              <button type="button" class="pill" data-val="durable">耐磨抗造 / 防护拉满</button>
+              <button type="button" class="pill" data-val="value">极致性价比 / 通勤可穿</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="finder-results" id="shellFinderResults"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Share Card Image Export (Xiaohongshu / Zhihu) -->
+  <div class="modal-backdrop hidden" id="shareCardModal" role="dialog" aria-modal="true" aria-labelledby="shareCardTitle">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3 id="shareCardTitle">生成装备清单分享长图</h3>
+        <button class="modal-close" data-close="shareCardModal" aria-label="关闭">✕</button>
+      </div>
+      <div class="share-toolbar">
+        <div class="share-theme-pills" id="shareThemePills">
+          <button type="button" class="pill active" data-theme="editorial">山野杂志风（暖米色）</button>
+          <button type="button" class="pill" data-theme="alpine">深林硬核风（墨绿暗色）</button>
+        </div>
+        <div class="share-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="downloadShareCardBtn">下载高清 PNG 图片</button>
+        </div>
+      </div>
+      <p class="share-hint">专为小红书 / 知乎 / 微信群设计的 3:4 竖版高清清单卡片，直接保存即可发帖。</p>
+      <div class="share-canvas-wrap">
+        <canvas id="shareCardCanvas"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container footer-inner">
+      <p><strong>山径装备志 · 纯前端进阶版 (v0.2 MVP)</strong> — 零构建纯前端应用，所有多行程清单与自定义装备保存在浏览器 LocalStorage 中。</p>
+      <p class="footer-note">免责提示：装备参考价与重量为公开资料整理的演示数据，选购请以品牌官方最新参数为准。建议定期点击「导出备份」保存个人装备库。</p>
+    </div>
+  </footer>
+
+  <script src="data.js"></script>
+  <script src="brand-logos.js"></script>
+  <script src="webgl-core.js"></script>
+  <script src="3d-scenes.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
