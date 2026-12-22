@@ -520,6 +520,183 @@ button {
   border-color: var(--border-strong);
 }
 
+/* ---------- Gear Product Photos ---------- */
+.gear-card-media {
+  position: relative;
+  margin: -18px -18px 2px;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  background: #ffffff;
+  cursor: pointer;
+}
+
+.gear-photo {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 45%, #ffffff 45%, #f5f3ec 100%);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.gear-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  transition: transform 0.28s ease;
+}
+
+.gear-photo-card {
+  width: 100%;
+  height: 204px;
+  padding: 12px 16px;
+}
+
+.gear-card:hover .gear-photo-card img {
+  transform: scale(1.045);
+}
+
+.gear-media-weight,
+.gear-media-rating {
+  position: absolute;
+  bottom: 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(27, 36, 32, 0.1);
+  color: var(--ink);
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+
+.gear-media-weight {
+  left: 10px;
+}
+
+.gear-media-rating {
+  right: 10px;
+  color: var(--primary);
+}
+
+.gear-photo-detail {
+  width: 196px;
+  height: 196px;
+  padding: 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: #ffffff;
+}
+
+.gear-photo-compare {
+  width: 100%;
+  height: 118px;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: #ffffff;
+  margin-bottom: 8px;
+}
+
+.gear-photo-finder {
+  width: 68px;
+  height: 68px;
+  padding: 4px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: #ffffff;
+}
+
+.gear-photo-mini {
+  width: 46px;
+  height: 46px;
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+}
+
+.gear-photo-fb {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--cat-tint, var(--primary));
+}
+
+.gear-photo-fallback {
+  background: linear-gradient(135deg, rgba(30, 58, 47, 0.06), rgba(217, 93, 57, 0.06));
+}
+
+.gear-photo-fallback .gear-photo-fb {
+  display: flex;
+}
+
+.gear-photo-fb-icon {
+  font-size: 26px;
+  line-height: 1;
+}
+
+.gear-photo-mini .gear-photo-fb-icon {
+  font-size: 18px;
+}
+
+.gear-photo-finder .gear-photo-fb-icon {
+  font-size: 22px;
+}
+
+.gear-photo-fb-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.detail-hero {
+  display: grid;
+  grid-template-columns: 196px 1fr;
+  gap: 18px;
+  align-items: center;
+}
+
+.detail-hero-info {
+  min-width: 0;
+}
+
+.compare-gear-cell {
+  display: flex;
+  flex-direction: column;
+}
+
+.finder-media-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.finder-media-text {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.inline-brand-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.trail-gear-meta {
+  min-width: 0;
+}
+
 .gear-card-top {
   display: flex;
   justify-content: space-between;
@@ -2117,6 +2294,13 @@ button {
   .pros-cons,
   .form-row {
     grid-template-columns: 1fr;
+  }
+  .detail-hero {
+    grid-template-columns: 1fr;
+  }
+  .gear-photo-detail {
+    width: 100%;
+    height: 210px;
   }
   .hero h1 {
     font-size: 25px;

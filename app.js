@@ -190,6 +190,40 @@
     return window.BrandLogos ? window.BrandLogos.renderBrandLogoHTML(brandName, size) : "";
   }
 
+  const CATEGORY_ICONS = {
+    shell: "🧥",
+    insulation: "🧣",
+    pack: "🎒",
+    footwear: "🥾",
+    sleep: "⛺",
+    accessories: "🔦"
+  };
+
+  function gearPhotoHTML(gear, variant = "card") {
+    const catColor = CATEGORY_COLORS[gear.category] || "#1e3a2f";
+    const catIcon = CATEGORY_ICONS[gear.category] || "⛰";
+    const catLabel = escapeHTML(getCategoryLabel(gear.category));
+    const altText = escapeHTML(`${gear.brand || ""} ${gear.name || ""}`.trim());
+    const hasImg = Boolean(gear.image);
+    const imgMarkup = hasImg
+      ? `<img src="${escapeHTML(gear.image)}" alt="${altText}" loading="lazy" decoding="async" onerror="this.parentElement.classList.add('gear-photo-fallback');this.remove();" />`
+      : "";
+    const fbClass = hasImg ? "" : " gear-photo-fallback";
+    const fallbackLabel =
+      variant === "card" || variant === "detail"
+        ? `<span class="gear-photo-fb-label">${catLabel}</span>`
+        : "";
+    return `
+      <div class="gear-photo gear-photo-${variant}${fbClass}" style="--cat-tint:${catColor}">
+        ${imgMarkup}
+        <span class="gear-photo-fb" aria-hidden="true">
+          <span class="gear-photo-fb-icon">${catIcon}</span>
+          ${fallbackLabel}
+        </span>
+      </div>
+    `;
+  }
+
   let toastTimer = null;
   function showToast(msg) {
     const el = document.getElementById("toast");
@@ -394,6 +428,12 @@
 
         return `
           <article class="gear-card">
+            <div class="gear-card-media" data-action="detail" data-id="${g.id}" title="点击查看详情与实测">
+              ${gearPhotoHTML(g, "card")}
+              <span class="gear-media-weight num">${formatWeight(g.weightG)}</span>
+              ${g.rating ? `<span class="gear-media-rating num">★ ${g.rating.toFixed(1)}</span>` : ""}
+            </div>
+
             <div class="gear-card-top">
               <div>
                 <div class="gear-brand-row">
@@ -463,16 +503,21 @@
 
     const body = document.getElementById("detailModalBody");
     body.innerHTML = `
-      <div class="detail-top">
-        <div class="gear-brand-row">
-          ${brandLogo(g.brand, "md")}
-          <span class="gear-brand">${escapeHTML(g.brand)}</span>
-          <span class="tag-cat">${escapeHTML(getCategoryLabel(g.category))}</span>
-          <span class="tag-carry">${escapeHTML(CARRY_TYPES[g.defaultCarry || "base"])}</span>
-          ${g.isCustom ? `<span class="tag-custom">我的收录</span>` : ""}
+      <div class="detail-top detail-hero">
+        <div class="detail-hero-media">
+          ${gearPhotoHTML(g, "detail")}
         </div>
-        <h2 id="detailTitle">${escapeHTML(g.name)}</h2>
-        <p class="gear-summary">${escapeHTML(g.summary)}</p>
+        <div class="detail-hero-info">
+          <div class="gear-brand-row">
+            ${brandLogo(g.brand, "md")}
+            <span class="gear-brand">${escapeHTML(g.brand)}</span>
+            <span class="tag-cat">${escapeHTML(getCategoryLabel(g.category))}</span>
+            <span class="tag-carry">${escapeHTML(CARRY_TYPES[g.defaultCarry || "base"])}</span>
+            ${g.isCustom ? `<span class="tag-custom">我的收录</span>` : ""}
+          </div>
+          <h2 id="detailTitle">${escapeHTML(g.name)}</h2>
+          <p class="gear-summary">${escapeHTML(g.summary)}</p>
+        </div>
       </div>
 
       <div class="detail-kpis">
@@ -667,9 +712,9 @@
 
     const rows = [
       {
-        label: "品牌与型号",
+        label: "实物与型号",
         render: (g) =>
-          `<div class="brand-inline-cell">${brandLogo(g.brand, "sm")}<div><strong>${escapeHTML(g.name)}</strong><div style="font-size:12px;color:var(--ink-muted)">${escapeHTML(g.brand)}</div></div></div>`
+          `<div class="compare-gear-cell">${gearPhotoHTML(g, "compare")}<div class="brand-inline-cell">${brandLogo(g.brand, "sm")}<div><strong>${escapeHTML(g.name)}</strong><div style="font-size:12px;color:var(--ink-muted)">${escapeHTML(g.brand)}</div></div></div></div>`
       },
       {
         label: "参考价",
@@ -867,8 +912,13 @@
                   <span class="finder-rank">${rankLabels[idx]}</span>
                   <span class="num finder-meta">${formatPrice(g.price)} · ${formatWeight(g.weightG)}</span>
                 </div>
-                <h5 class="finder-brand-title">${brandLogo(g.brand, "sm")}<span>${escapeHTML(g.brand)} · ${escapeHTML(g.name)}</span></h5>
-                <p class="finder-summary">${escapeHTML(g.summary)}</p>
+                <div class="finder-media-row">
+                  ${gearPhotoHTML(g, "finder")}
+                  <div class="finder-media-text">
+                    <h5 class="finder-brand-title">${brandLogo(g.brand, "xs")}<span>${escapeHTML(g.brand)} · ${escapeHTML(g.name)}</span></h5>
+                    <p class="finder-summary">${escapeHTML(g.summary)}</p>
+                  </div>
+                </div>
                 <ul class="finder-reasons">
                   ${item.reasons.map((r) => `<li>${escapeHTML(r)}</li>`).join("")}
                 </ul>
@@ -1153,10 +1203,10 @@
                   (g) => `
                 <div class="trail-gear-mini" data-action="detail" data-id="${g.id}">
                   <div class="brand-inline-cell">
-                    ${brandLogo(g.brand, "sm")}
-                    <div>
+                    ${gearPhotoHTML(g, "mini")}
+                    <div class="trail-gear-meta">
                       <strong>${escapeHTML(g.name)}</strong>
-                      <small>${escapeHTML(g.brand)} · ${escapeHTML(getCategoryLabel(g.category))} · ${escapeHTML(CARRY_TYPES[g.defaultCarry || "base"])}</small>
+                      <small class="inline-brand-meta">${brandLogo(g.brand, "xs")}<span>${escapeHTML(g.brand)} · ${escapeHTML(getCategoryLabel(g.category))}</span></small>
                     </div>
                   </div>
                   <span class="trail-gear-weight">${formatWeight(g.weightG)}</span>
@@ -1415,11 +1465,11 @@
             <tr>
               <td>
                 <div class="brand-inline-cell">
-                  ${brandLogo(r.gear.brand, "sm")}
+                  ${gearPhotoHTML(r.gear, "mini")}
                   <div>
                     <strong style="cursor:pointer;" data-action="detail" data-id="${r.gear.id}">${escapeHTML(r.gear.name)}</strong>
-                    <div style="font-size:12px; color:var(--ink-muted);">
-                      ${escapeHTML(r.gear.brand)} ${r.gear.isCustom ? "· 我的收录" : ""}
+                    <div class="inline-brand-meta" style="font-size:12px; color:var(--ink-muted);">
+                      ${brandLogo(r.gear.brand, "xs")}<span>${escapeHTML(r.gear.brand)} ${r.gear.isCustom ? "· 我的收录" : ""}</span>
                     </div>
                   </div>
                 </div>
