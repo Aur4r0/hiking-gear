@@ -21,8 +21,11 @@
   const SH = window.TGSharedGear;
   const GPX = window.TGGpx;
   const DEC = window.TGDecision;
+  const LC = window.TGLifecycle;
 
   const CUSTOM_TRAILS_KEY = "trailgear:v04:customTrails";
+  const PRICE_HISTORY_KEY = "trailgear:v06:priceHistory";
+  const TEST_LOGS_KEY = "trailgear:v06:testLogs";
 
   const storage = S.createStorageAdapter();
 
@@ -136,6 +139,8 @@
     sortBy: "rating-desc",
     compareIds: [],
     customTrails: storage.getJSON(CUSTOM_TRAILS_KEY, []),
+    priceHistory: storage.getJSON(PRICE_HISTORY_KEY, {}),
+    testLogs: storage.getJSON(TEST_LOGS_KEY, {}),
     personalGear: Array.isArray(loaded.personalGear) ? loaded.personalGear : [],
     personalFilters: {
       search: "",
@@ -177,6 +182,8 @@
       settings: state.settings
     });
     storage.setJSON(CUSTOM_TRAILS_KEY, state.customTrails);
+    storage.setJSON(PRICE_HISTORY_KEY, state.priceHistory);
+    storage.setJSON(TEST_LOGS_KEY, state.testLogs);
     if (!res.ok) {
       showToast(`⚠ ${res.error}`);
     }
@@ -556,7 +563,9 @@
 
     const inPack = isCatalogInActivePack(g.id);
     const ownedN = getOwnedCountForCatalog(g.id);
-    const trust = V.getTrustStatus(g);
+    const userLogs = state.testLogs[g.id] || [];
+    const priceRecs = state.priceHistory[g.id] || [];
+    const trust = V.getTrustStatus({ ...g, testLogs: userLogs });
     const basisText = V.WEIGHT_BASIS_LABELS[g.weight?.basis] || "单件";
     const weightDetail = `${formatWeight(g.weight?.value)} · ${basisText}${g.weight?.size ? ` (${g.weight.size})` : ""}${g.weight?.includesPackaging ? " · 含包装" : ""}`;
 
@@ -665,14 +674,72 @@
           <span class="trust-badge ${trust.badgeClass}">${escapeHTML(trust.label)}</span>
         </div>
         ${sourcesHTML}
-        <p style="margin:8px 0 0; font-size:12px; color:var(--ink-muted);">
-          实测记录：${
-            (g.testLogs || []).length > 0
-              ? `已录入 ${g.testLogs.length} 条真实上山实测`
-              : "当前暂无个人实测记录（下方优缺点与选购建议为编辑综合整理，不代表个人实测报告）"
-          }
-        </p>
       </div>
+
+      ${(() => {
+        if (!LC) return "";
+        const ph = LC.analyzePriceHistory(priceRecs, g.referencePrice);
+        const svg = LC.buildPriceSparklineSVG(priceRecs);
+        const testSum = LC.summarizeTestLogs(userLogs);
+        return `
+          <div class="detail-sources-box">
+            <div class="detail-sources-head">
+              <strong>历史价格追踪与好价分析 (v0.6)</strong>
+              <span class="num" style="font-size:12px;color:var(--ink-muted);">${ph.count ? `史低 ¥${ph.minPrice} · 均价 ¥${ph.avgPrice} · 最高 ¥${ph.maxPrice}` : "暂无记录"}</span>
+            </div>
+            <div style="font-size:12.5px;color:var(--primary);font-weight:600;">${escapeHTML(ph.verdict)}</div>
+            ${svg}
+            ${
+              ph.sorted.length
+                ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;">
+                    ${ph.sorted
+                      .slice(-6)
+                      .map(
+                        (r) =>
+                          `<span class="meta-chip num">${escapeHTML(r.date)} · ${escapeHTML(r.channel)} · <strong>¥${r.price}</strong></span>`
+                      )
+                      .join("")}
+                  </div>`
+                : ""
+            }
+            <form id="addPriceRecordForm" class="inline-mini-form">
+              <input type="date" name="date" value="${new Date().toISOString().slice(0, 10)}" required />
+              <input type="text" name="channel" placeholder="渠道（如 618 / 日亚）" required />
+              <input type="number" name="price" min="1" placeholder="价格 (¥)" required />
+              <button type="submit" class="btn btn-outline btn-xs">+ 记一笔价格</button>
+            </form>
+          </div>
+
+          <div class="detail-sources-box">
+            <div class="detail-sources-head">
+              <strong>真实上山实测与个人评分 (v0.6)</strong>
+              <span class="num" style="font-size:12px;color:var(--ok);font-weight:600;">
+                ${testSum.count ? `已录入 ${testSum.count} 条 · 实测均分 ★ ${testSum.avgRating}` : "暂无个人实测（不虚构演示实测）"}
+              </span>
+            </div>
+            ${userLogs
+              .map(
+                (lg) => `
+              <div class="test-log-item">
+                <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:4px;">
+                  <strong>${escapeHTML(lg.trail)} · ${escapeHTML(lg.weather)}</strong>
+                  <span class="num" style="color:var(--primary);font-weight:600;">★ ${lg.rating} · ${escapeHTML(lg.date)}</span>
+                </div>
+                <div>${escapeHTML(lg.experience)}</div>
+                ${lg.issues ? `<div style="font-size:12px;color:var(--warn);margin-top:3px;">发现问题：${escapeHTML(lg.issues)}</div>` : ""}
+              </div>`
+              )
+              .join("")}
+            <form id="addTestLogForm" class="inline-mini-form">
+              <input type="text" name="trail" placeholder="线路（如 武功山）" required />
+              <input type="text" name="weather" placeholder="天气（如 中雨大风）" required />
+              <input type="number" name="rating" min="1" max="5" step="0.1" value="4.8" required />
+              <input type="text" name="experience" placeholder="真实上山体感（必填）" required style="grid-column:1/-1;" />
+              <button type="submit" class="btn btn-primary btn-xs">+ 录入真实实测</button>
+            </form>
+          </div>
+        `;
+      })()}
 
       ${
         g.category === "shell"
@@ -754,6 +821,46 @@
       });
     });
 
+    // v0.6 Inline Price Record & Field Test Log handlers
+    document.getElementById("addPriceRecordForm")?.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      if (!LC) return;
+      const fd = new FormData(ev.target);
+      const res = LC.createPriceRecord({
+        date: fd.get("date"),
+        channel: fd.get("channel"),
+        price: fd.get("price")
+      });
+      if (!res.ok) {
+        showToast(`⚠ ${res.error}`);
+        return;
+      }
+      state.priceHistory[g.id] = [...(state.priceHistory[g.id] || []), res.record];
+      saveState();
+      showToast(`已记录历史价格 ¥${res.record.price}`);
+      openDetailModal(g.id);
+    });
+
+    document.getElementById("addTestLogForm")?.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      if (!LC) return;
+      const fd = new FormData(ev.target);
+      const res = LC.createFieldTestLog({
+        trail: fd.get("trail"),
+        weather: fd.get("weather"),
+        rating: fd.get("rating"),
+        experience: fd.get("experience")
+      });
+      if (!res.ok) {
+        showToast(`⚠ ${res.error}`);
+        return;
+      }
+      state.testLogs[g.id] = [res.log, ...(state.testLogs[g.id] || [])];
+      saveState();
+      showToast("已保存真实上山实测记录，可信度已同步升级");
+      openDetailModal(g.id);
+    });
+
     openModal("detailModal");
 
     if (membrane3dViewer) {
@@ -781,11 +888,20 @@
     const stats = PG.computePersonalStats(state.personalGear);
     const statsWrap = document.getElementById("personalStatsGrid");
 
+    const totalUses = state.personalGear.reduce((s, g) => s + (Number(g.usageCount) || 0), 0);
+    const bestValueGear = LC
+      ? state.personalGear
+          .filter((g) => g.status === "owned")
+          .map((g) => ({ g, lc: LC.evaluateGearLifecycle(g) }))
+          .filter((x) => x.lc.costPerUse !== null)
+          .sort((a, b) => a.lc.costPerUse - b.lc.costPerUse)[0]
+      : null;
+
     statsWrap.innerHTML = `
       <div class="dash-metric">
         <span class="dash-label">已拥有装备</span>
         <strong class="dash-value num">${stats.ownedCount}</strong>
-        <span class="dash-sub">共 ${stats.ownedUnits} 件实物 · 总记录 ${stats.totalRecords} 条</span>
+        <span class="dash-sub">共 ${stats.ownedUnits} 件实物 · 累计出山 ${totalUses} 次</span>
       </div>
       <div class="dash-metric">
         <span class="dash-label">已拥有总重量</span>
@@ -795,7 +911,7 @@
       <div class="dash-metric">
         <span class="dash-label">已知购买总金额</span>
         <strong class="dash-value num">${formatPrice(stats.ownedKnownSpend)}</strong>
-        <span class="dash-sub">${stats.isSpendComplete ? "价格记录完整" : `⚠ 含 ${stats.ownedUnknownPriceCount} 件未知价 · 统计不完整`}</span>
+        <span class="dash-sub">${bestValueGear ? `最回本：${escapeHTML(bestValueGear.g.name.split(" ")[0])} (¥${bestValueGear.lc.costPerUse}/次)` : stats.isSpendComplete ? "价格记录完整" : `⚠ 含 ${stats.ownedUnknownPriceCount} 件未知价`}</span>
       </div>
       <div class="dash-metric">
         <span class="dash-label">想购买清单</span>
@@ -856,9 +972,8 @@
             <th>分类</th>
             <th>状态</th>
             <th>实称单重</th>
-            <th>入手价</th>
-            <th>数量</th>
-            <th>购买日期 / 备注</th>
+            <th>入手价 / 单次成本</th>
+            <th>生命周期与出山</th>
             <th>操作</th>
           </tr>
         </thead>
@@ -866,6 +981,7 @@
           ${filtered
             .map((g) => {
               const checked = state.personalSelectedIds.has(g.id) ? "checked" : "";
+              const lc = LC ? LC.evaluateGearLifecycle(g) : { usageCount: g.usageCount || 0, costPerUse: null, status: "good", advice: "" };
               const statusOpts = V.VALID_PERSONAL_STATUS.map(
                 (st) =>
                   `<option value="${st}" ${g.status === st ? "selected" : ""}>${escapeHTML(V.PERSONAL_STATUS_LABELS[st])}</option>`
@@ -881,7 +997,7 @@
                         ${g.size ? `<span class="tag-cat" style="margin-left:4px;">${escapeHTML(g.size)}</span>` : ""}
                         ${g.gearId === null ? `<span class="tag-custom" style="margin-left:4px;">自定义</span>` : ""}
                         <div class="inline-brand-meta" style="font-size:12px; color:var(--ink-muted);">
-                          ${brandLogo(g.brand, "xs")}<span>${escapeHTML(g.brand)}</span>
+                          ${brandLogo(g.brand, "xs")}<span>${escapeHTML(g.brand)} · ×${g.quantity}</span>
                         </div>
                       </div>
                     </div>
@@ -893,15 +1009,18 @@
                     </select>
                   </td>
                   <td class="num">${g.actualWeight !== null ? formatWeight(g.actualWeight) : `<span class="weight-src-tag weight-src-unknown">未称重</span>`}</td>
-                  <td class="num">${g.purchasePrice !== null ? formatPrice(g.purchasePrice) : `<span style="color:var(--ink-muted)">未知</span>`}</td>
-                  <td class="num">${g.quantity}</td>
-                  <td style="font-size:12px; color:var(--ink-secondary); max-width:190px;">
-                    ${g.purchaseDate ? `<div>${escapeHTML(g.purchaseDate)}</div>` : ""}
-                    <div>${escapeHTML(g.notes || "—")}</div>
+                  <td class="num">
+                    <div>${g.purchasePrice !== null ? formatPrice(g.purchasePrice) : `<span style="color:var(--ink-muted)">未知</span>`}</div>
+                    ${lc.costPerUse !== null ? `<div style="font-size:11.5px;color:var(--ok);">约 ¥${lc.costPerUse}/次</div>` : ""}
+                  </td>
+                  <td style="font-size:12px; max-width:210px;">
+                    <span class="lifecycle-pill lc-${lc.status}">${lc.usageCount} 次出山</span>
+                    <div style="color:var(--ink-muted);margin-top:3px;">${escapeHTML(lc.advice)}</div>
                   </td>
                   <td>
                     <div class="table-row-actions">
-                      <button class="btn btn-outline btn-xs" data-personal-add-trip="${g.id}">+ 加入行程</button>
+                      <button class="btn btn-ghost btn-xs" data-personal-log-use="${g.id}" title="记录一次出山使用">+1 打卡</button>
+                      <button class="btn btn-outline btn-xs" data-personal-add-trip="${g.id}">+ 行程</button>
                       <button class="btn btn-ghost btn-xs" data-personal-edit="${g.id}">编辑</button>
                       <button class="btn btn-ghost btn-xs danger-text" data-personal-delete="${g.id}">删除</button>
                     </div>
@@ -3324,6 +3443,21 @@
     });
 
     document.getElementById("personalGearListWrap").addEventListener("click", (e) => {
+      const logUseBtn = e.target.closest("[data-personal-log-use]");
+      if (logUseBtn && LC) {
+        const pid = logUseBtn.dataset.personalLogUse;
+        const idx = state.personalGear.findIndex((x) => x.id === pid);
+        if (idx >= 0) {
+          const trailName = prompt(`为「${state.personalGear[idx].name}」记录一次出山打卡（可选填线路名）：`, "周末徒步");
+          if (trailName === null) return;
+          state.personalGear[idx] = LC.logPersonalGearUsage(state.personalGear[idx], { trailName });
+          saveState();
+          renderPersonalGearView();
+          const lc = LC.evaluateGearLifecycle(state.personalGear[idx]);
+          showToast(`已打卡第 ${lc.usageCount} 次出山${lc.costPerUse !== null ? `（单次成本降至 ¥${lc.costPerUse}）` : ""}`);
+        }
+        return;
+      }
       const addTripBtn = e.target.closest("[data-personal-add-trip]");
       if (addTripBtn) {
         addPersonalGearsToActivePack([addTripBtn.dataset.personalAddTrip]);

@@ -2254,6 +2254,49 @@ textarea:focus-visible {
   background: var(--surface-parchment);
 }
 
+/* ---------- v0.6: Price History Sparkline, Field Test Logs & Lifecycle ---------- */
+.price-sparkline {
+  display: block;
+  background: var(--canvas);
+  border: 1px solid var(--divider-soft);
+  border-radius: var(--radius-sm);
+  margin: 8px 0;
+}
+.inline-mini-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--divider-soft);
+}
+.inline-mini-form input {
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0 9px;
+  font-size: 13px;
+  background: var(--canvas);
+}
+.test-log-item {
+  background: var(--canvas);
+  border: 1px solid var(--divider-soft);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  margin-top: 8px;
+  font-size: 13px;
+}
+.lifecycle-pill {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+}
+.lc-good { background: var(--ok-soft); color: var(--ok); }
+.lc-maintain { background: var(--warn-soft); color: var(--warn); }
+.lc-inspect { background: var(--danger-soft); color: var(--danger); }
+
 /* ---------- Print Stylesheet ---------- */
 @media print {
   .topbar, .hero, .pack-head-actions, .pack-switcher-bar, .studio-3d-card,

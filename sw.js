@@ -3,7 +3,7 @@
  * Network-first for code/HTML (so updates arrive immediately when online),
  * Cache-first for local gear photos and brand logos (instant offline rendering).
  */
-const CACHE_NAME = "trailgear-v05-cache-v1";
+const CACHE_NAME = "trailgear-v06-cache-v1";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -26,7 +26,8 @@ const APP_SHELL = [
   "./js/recommendation.js",
   "./js/shared-gear.js",
   "./js/gpx.js",
-  "./js/decision.js"
+  "./js/decision.js",
+  "./js/lifecycle.js"
 ];
 
 self.addEventListener("install", (event) => {
