@@ -17,6 +17,11 @@
   const REQ = window.TGRequirements;
   const CMP = window.TGCompare;
   const EXP = window.TGExport;
+  const REC = window.TGRecommendation;
+  const SH = window.TGSharedGear;
+  const GPX = window.TGGpx;
+
+  const CUSTOM_TRAILS_KEY = "trailgear:v04:customTrails";
 
   const storage = S.createStorageAdapter();
 
@@ -122,12 +127,14 @@
   const state = {
     activeView: "catalog",
     category: "all",
+    scenarioId: "balanced",
     brandFilter: "all",
     ownedFilter: "all",
     search: "",
     priceRange: "all",
     sortBy: "rating-desc",
     compareIds: [],
+    customTrails: storage.getJSON(CUSTOM_TRAILS_KEY, []),
     personalGear: Array.isArray(loaded.personalGear) ? loaded.personalGear : [],
     personalFilters: {
       search: "",
@@ -168,9 +175,14 @@
       customGear: state.personalGear.filter((g) => g.gearId === null),
       settings: state.settings
     });
+    storage.setJSON(CUSTOM_TRAILS_KEY, state.customTrails);
     if (!res.ok) {
       showToast(`⚠ ${res.error}`);
     }
+  }
+
+  function getAllTrails() {
+    return [...(state.customTrails || []), ...(window.OUTDOOR_DATA.trails || [])];
   }
 
   // ---------- Lookups & Formatting Helpers ----------
@@ -316,7 +328,7 @@
 
   function updateStaticCountsAndBadges() {
     document.getElementById("navCatalogCount").textContent = catalogGears.length;
-    document.getElementById("navTrailsCount").textContent = window.OUTDOOR_DATA.trails.length;
+    document.getElementById("navTrailsCount").textContent = getAllTrails().length;
     const ownedCount = state.personalGear.filter((g) => g.status === "owned").length;
     const navPersonal = document.getElementById("navPersonalCount");
     if (navPersonal) navPersonal.textContent = ownedCount;
@@ -331,7 +343,7 @@
     const heroShell = document.getElementById("heroShellCount");
     const heroTrail = document.getElementById("heroTrailCount");
     if (heroShell) heroShell.textContent = shellCount;
-    if (heroTrail) heroTrail.textContent = window.OUTDOOR_DATA.trails.length;
+    if (heroTrail) heroTrail.textContent = getAllTrails().length;
   }
 
   // ---------- Catalog Rendering (FR-01 / FR-02 / FR-03 entry) ----------
@@ -413,9 +425,38 @@
     return list;
   }
 
+  function renderScenarioBar() {
+    const wrap = document.getElementById("scenarioPills");
+    const desc = document.getElementById("scenarioDesc");
+    if (!wrap || !REC) return;
+    const list = Object.values(REC.SCENARIOS);
+    wrap.innerHTML = list
+      .map(
+        (sc) => `
+        <button type="button" class="pill ${sc.id === state.scenarioId ? "active" : ""}" data-scenario-id="${sc.id}">
+          ${escapeHTML(sc.label)}
+        </button>`
+      )
+      .join("");
+    const active = REC.SCENARIOS[state.scenarioId] || REC.SCENARIOS.balanced;
+    if (desc) desc.textContent = active.desc;
+  }
+
   function renderCatalog() {
     renderCategoryPills();
-    const list = getFilteredGears();
+    renderScenarioBar();
+    let list = getFilteredGears();
+
+    // Compute scenario match evaluations for every displayed item (FR-08)
+    const evalMap = new Map();
+    if (REC) {
+      const ranked = REC.rankGearsByScenario(list, state.scenarioId);
+      ranked.forEach((ev) => evalMap.set(ev.gear.id, ev));
+      if (state.sortBy === "rating-desc") {
+        list = ranked.map((ev) => ev.gear);
+      }
+    }
+
     document.getElementById("resultsCount").textContent = `共找到 ${list.length} 件公共装备`;
 
     const grid = document.getElementById("gearGrid");
@@ -485,6 +526,18 @@
             </div>
 
             <div class="gear-membrane">${escapeHTML(g.membrane || "标准参数")}</div>
+
+            ${(() => {
+              const ev = evalMap.get(g.id);
+              if (!ev) return "";
+              if (ev.disqualifiedReason) {
+                return `<div class="scenario-score-strip disqualified"><span>⚠ ${escapeHTML(ev.disqualifiedReason)}</span></div>`;
+              }
+              if (ev.score === null) {
+                return `<div class="scenario-score-strip"><span>暂无法综合评分（数据完整度 ${ev.completenessPct}%）</span></div>`;
+              }
+              return `<div class="scenario-score-strip"><span><strong>${escapeHTML(REC.SCENARIOS[state.scenarioId]?.label || "场景")}匹配 ${ev.score} 分</strong> · ${escapeHTML(ev.reasons[0] || "")}</span><small class="num">${ev.completenessPct}%完整</small></div>`;
+            })()}
 
             <p class="gear-summary">${escapeHTML(g.evaluation?.summary || g.summary || "")}</p>
 
@@ -601,6 +654,29 @@
       </div>
 
       ${specsHTML}
+
+      ${(() => {
+        if (!REC) return "";
+        const ev = REC.scoreGearForScenario(g, state.scenarioId);
+        const scLabel = REC.SCENARIOS[state.scenarioId]?.label || "综合推荐";
+        const dimRows = Object.entries(ev.dimensions)
+          .map(
+            ([k, d]) =>
+              `<div class="detail-spec-item"><span>${escapeHTML(REC.DIMENSION_LABELS[k] || k)}</span><strong>${d.score} 分 · ${escapeHTML(d.basis)}</strong></div>`
+          )
+          .join("");
+        return `
+          <div class="detail-sources-box">
+            <div class="detail-sources-head">
+              <strong>✦ 场景评分依据（当前：${escapeHTML(scLabel)}）</strong>
+              <span class="trust-badge ${ev.disqualifiedReason ? "trust-unverified" : "trust-official"}">
+                ${ev.disqualifiedReason ? "未通过安全门槛" : ev.score !== null ? `匹配 ${ev.score} 分 · 数据完整度 ${ev.completenessPct}%` : "数据不足"}
+              </span>
+            </div>
+            ${ev.disqualifiedReason ? `<div class="compare-warning">⚠ ${escapeHTML(ev.disqualifiedReason)}</div>` : ""}
+            <div class="detail-specs-grid" style="margin:6px 0 0;">${dimRows}</div>
+          </div>`;
+      })()}
 
       <div class="detail-sources-box">
         <div class="detail-sources-head">
@@ -1319,7 +1395,7 @@
   function renderTerrainTrailPills() {
     const wrap = document.getElementById("terrainTrailPills");
     if (!wrap) return;
-    wrap.innerHTML = window.OUTDOOR_DATA.trails
+    wrap.innerHTML = getAllTrails()
       .map((t) => {
         const active = t.id === state.activeTerrainTrailId ? "active" : "";
         return `<button type="button" class="pill ${active}" data-terrain-trail="${t.id}">${escapeHTML(t.title.split("（")[0])}</button>`;
@@ -1328,7 +1404,7 @@
   }
 
   function renderTerrainHud(wpIdx, progress) {
-    const trail = window.OUTDOOR_DATA.trails.find((t) => t.id === state.activeTerrainTrailId);
+    const trail = getAllTrails().find((t) => t.id === state.activeTerrainTrailId);
     if (!trail || !trail.topo?.waypoints?.length) return;
     const wps = trail.topo.waypoints;
     const idx = Math.max(0, Math.min(wps.length - 1, wpIdx));
@@ -1403,9 +1479,10 @@
 
   function ensureTerrainViewer() {
     renderTerrainTrailPills();
+    const allTrails = getAllTrails();
     const trail =
-      window.OUTDOOR_DATA.trails.find((t) => t.id === state.activeTerrainTrailId) ||
-      window.OUTDOOR_DATA.trails[0];
+      allTrails.find((t) => t.id === state.activeTerrainTrailId) ||
+      allTrails[0];
     const canvas = document.getElementById("trailTerrainCanvas");
     if (!canvas) return;
 
@@ -1534,7 +1611,7 @@
 
   function renderTrails() {
     const container = document.getElementById("trailsList");
-    container.innerHTML = window.OUTDOOR_DATA.trails
+    container.innerHTML = getAllTrails()
       .map((trail) => {
         const { gearIds, variant } = getTrailActiveGearIds(trail);
         const gears = gearIds.map(findCatalogGearById).filter(Boolean);
@@ -1584,6 +1661,8 @@
                   <button class="btn btn-outline btn-sm" data-import-trail="${trail.id}" data-import-mode="merge">
                     合并到当前行程
                   </button>
+                  <button class="btn btn-ghost btn-sm" data-export-gpx="${trail.id}">导出 GPX</button>
+                  ${trail.isCustomTrail ? `<button class="btn btn-ghost btn-sm danger-text" data-delete-trail="${trail.id}">删除线路</button>` : ""}
                 </div>
                 <span style="font-size:12px; color:var(--ink-muted);" class="num">
                   基础背负 ${formatWeight(baseWeight)} · 总重 ${formatWeight(totalWeight)} · 预算约 ${formatPrice(totalPrice)}
@@ -1704,7 +1783,7 @@
   }
 
   function importTrailToPack(trailId, mode = "new") {
-    const trail = window.OUTDOOR_DATA.trails.find((t) => t.id === trailId);
+    const trail = getAllTrails().find((t) => t.id === trailId);
     if (!trail) return;
     const { gearIds, variant } = getTrailActiveGearIds(trail);
     const catalogMap = getCatalogMap();
@@ -1778,6 +1857,46 @@
 
     function renderPickerResults(kw = "") {
       const q = kw.trim().toLowerCase();
+
+      // FR-09 Smart Replacement & Weight-Savings Analysis mode
+      if (mode === "replace" && replaceItemId && REC) {
+        const m = computeActivePackMetrics(pack);
+        const curRow = m.rows.find((r) => r.id === replaceItemId);
+        if (curRow) {
+          const suggestions = REC.suggestReplacements(curRow, state.personalGear, catalogGears, pack.budget)
+            .filter((s) => !q || `${s.name} ${s.brand} ${s.note}`.toLowerCase().includes(q));
+          document.getElementById("tripPickerResults").innerHTML = `
+            <div class="compare-analysis-box" style="margin-bottom:10px;">
+              <strong>当前装备：</strong>${escapeHTML(curRow.gear.name)}（单重 ${formatWeight(curRow.unitWeightG)}）— 优先展示已拥有装备与轻量化减重方案：
+            </div>
+            <div class="picker-grid">
+              ${suggestions
+                .map((s) => {
+                  const attr = s.type === "personal" ? `data-pick-personal="${s.id}"` : `data-pick-catalog="${s.id}"`;
+                  const gearObj = s.personalGear || s.catalogGear;
+                  return `
+                    <button type="button" class="picker-item" ${attr} style="flex-direction:column;align-items:stretch;">
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                        <span class="replace-tier-badge">${escapeHTML(s.tierLabel)}</span>
+                        <span class="num" style="font-size:12px;font-weight:700;color:var(--primary);">${formatWeight(s.weightG)}</span>
+                      </div>
+                      <div class="brand-inline-cell" style="margin-top:4px;">
+                        ${gearPhotoHTML(gearObj, "mini")}
+                        <div>
+                          <strong style="font-size:13px;">${escapeHTML(s.name)}</strong>
+                          <div style="font-size:11.5px;color:var(--ink-muted);">${escapeHTML(s.brand)}</div>
+                        </div>
+                      </div>
+                      <div style="font-size:11.5px;color:var(--ink-secondary);margin-top:4px;">${escapeHTML(s.note)}</div>
+                    </button>`;
+                })
+                .join("")}
+            </div>
+          `;
+          return;
+        }
+      }
+
       const pFiltered = ownedPersonal.filter((g) =>
         !q || `${g.name} ${g.brand} ${g.size}`.toLowerCase().includes(q)
       );
@@ -2033,12 +2152,196 @@
     `;
   }
 
+  // ---------- FR-10: Multi-Person Shared Gear Splitting UI ----------
+  function renderTeamSplitCard(pack, m) {
+    const card = document.getElementById("teamSplitCard");
+    if (!card || !SH) return;
+    const team = SH.normalizeMembers(pack.teamMembers);
+    const calc = SH.calculateTeamLoads(m.activeRows, team, m.quickConsumables.totalG);
+
+    card.innerHTML = `
+      <div class="team-split-head">
+        <div>
+          <strong>多人装备分摊（FR-10）</strong>
+          <span style="font-size:12px;color:var(--ink-muted);margin-left:8px;">
+            当前队伍 ${team.length} 人 · 共享装备总重 ${formatWeight(calc.totalSharedG)}${calc.totalUnallocatedG > 0 ? ` · <span style="color:var(--warn);font-weight:600;">⚠ 未分配 ${formatWeight(calc.totalUnallocatedG)}</span>` : ""}
+          </span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-outline btn-xs" id="addTeamMemberBtn">+ 添加同行成员</button>
+          ${team.length > 1 ? `<button type="button" class="btn btn-ghost btn-xs danger-text" id="removeLastMemberBtn">移除末位成员</button>` : ""}
+        </div>
+      </div>
+      ${
+        team.length > 1
+          ? `<div class="team-member-cards">
+              ${calc.memberLoads
+                .map(
+                  (ml) => `
+                <div class="member-load-card">
+                  <div class="member-load-head">
+                    <strong>${escapeHTML(ml.member.name)}</strong>
+                    <span class="num" style="font-weight:700;color:var(--primary);">出发 ${W.formatKg(ml.packWeightG)}</span>
+                  </div>
+                  <div style="font-size:11.5px;color:var(--ink-secondary);">
+                    个人基础 ${formatWeight(ml.personalBaseG)} · 共享分摊 ${formatWeight(ml.sharedCarryG)} · 消耗 ${formatWeight(ml.consumableG)}
+                  </div>
+                  ${ml.sharedItems.length ? `<div style="font-size:11px;color:var(--ink-muted);margin-top:4px;">分摊：${ml.sharedItems.map((si) => `${escapeHTML(si.name)} (${si.grams}g)`).join("、")}</div>` : ""}
+                </div>`
+                )
+                .join("")}
+            </div>`
+          : `<p style="margin:0;font-size:12.5px;color:var(--ink-muted);">当前为单人行程。点击右上角「+ 添加同行成员」后，可在下方表格点击任意装备的「分摊」按钮进行平均/手动按克分配（如帐篷主体与帐杆拆分）。</p>`
+      }
+    `;
+
+    document.getElementById("addTeamMemberBtn").addEventListener("click", () => {
+      const name = prompt("输入同行队友昵称（例如：成员 B / 小王）：", `成员 ${String.fromCharCode(65 + team.length)}`);
+      if (!name || !name.trim()) return;
+      pack.teamMembers = [...team, { id: `m-${Date.now()}`, name: name.trim() }];
+      saveState();
+      renderPack();
+    });
+
+    const remBtn = document.getElementById("removeLastMemberBtn");
+    if (remBtn) {
+      remBtn.addEventListener("click", () => {
+        if (team.length <= 1) return;
+        pack.teamMembers = team.slice(0, -1);
+        saveState();
+        renderPack();
+      });
+    }
+  }
+
+  function openSharedSplitModal(itemId) {
+    const pack = getActivePack();
+    if (!pack || !SH) return;
+    const team = SH.normalizeMembers(pack.teamMembers);
+    if (team.length < 2) {
+      showToast("请先在「多人装备分摊」面板添加至少 1 位同行成员");
+      return;
+    }
+    const m = computeActivePackMetrics(pack);
+    const row = m.rows.find((r) => r.id === itemId);
+    const item = pack.items.find((i) => i.id === itemId);
+    if (!row || !item) return;
+
+    const totalW = row.subtotalWeightG || 0;
+    const curSplit = item.sharedSplit || { enabled: true, mode: "equal", allocations: {}, assignedTo: team[0].id };
+    const resolved = SH.buildSplitAllocations(curSplit, team, totalW);
+
+    const body = document.getElementById("sharedSplitBody");
+    body.innerHTML = `
+      <p style="margin:0 0 12px;font-size:13.5px;color:var(--ink-secondary);">
+        装备：<strong>${escapeHTML(row.gear.name)}</strong> · 总重 <strong class="num">${formatWeight(totalW)}</strong>
+      </p>
+      <div class="custom-form">
+        <label class="checkbox-row">
+          <input type="checkbox" id="splitEnabledChk" ${curSplit.enabled !== false ? "checked" : ""} />
+          <span>启用多人共享分摊（关闭则全额归属「${escapeHTML(team[0].name)}」）</span>
+        </label>
+        <label>
+          分摊方式
+          <select id="splitModeSel">
+            <option value="equal" ${resolved.mode === "equal" ? "selected" : ""}>平均分摊</option>
+            <option value="manual" ${resolved.mode === "manual" ? "selected" : ""}>手动按克分配（如拆帐篷主体/帐杆）</option>
+            <option value="assign" ${resolved.mode === "assign" ? "selected" : ""}>指定单人全额携带</option>
+          </select>
+        </label>
+        <div id="splitAssignWrap" class="${resolved.mode === "assign" ? "" : "hidden"}">
+          <label>指定携带成员
+            <select id="splitAssignSel">
+              ${team.map((tm) => `<option value="${tm.id}" ${resolved.assignedTo === tm.id ? "selected" : ""}>${escapeHTML(tm.name)}</option>`).join("")}
+            </select>
+          </label>
+        </div>
+        <div id="splitManualWrap" class="${resolved.mode === "manual" ? "" : "hidden"}">
+          ${team
+            .map(
+              (tm) => `
+            <label style="margin-bottom:6px;">
+              ${escapeHTML(tm.name)} 承担重量 (g)
+              <input type="number" min="0" max="${totalW}" data-split-member="${tm.id}" value="${resolved.allocations[tm.id] || 0}" />
+            </label>`
+            )
+            .join("")}
+          <div id="splitLiveHint" style="font-size:12px;color:var(--ink-secondary);"></div>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost" data-close="sharedSplitModal">取消</button>
+          <button type="button" class="btn btn-primary" id="saveSplitBtn">保存分摊方案</button>
+        </div>
+      </div>
+    `;
+
+    const modeSel = document.getElementById("splitModeSel");
+    const assignWrap = document.getElementById("splitAssignWrap");
+    const manualWrap = document.getElementById("splitManualWrap");
+    const hintEl = document.getElementById("splitLiveHint");
+
+    function updateHint() {
+      const allocs = {};
+      body.querySelectorAll("[data-split-member]").forEach((inp) => {
+        allocs[inp.dataset.splitMember] = Number(inp.value) || 0;
+      });
+      const v = SH.validateSplit(allocs, totalW);
+      if (!v.valid) {
+        hintEl.style.color = "var(--danger)";
+        hintEl.textContent = `⚠ ${v.error}`;
+      } else if (v.warning) {
+        hintEl.style.color = "var(--warn)";
+        hintEl.textContent = `⚠ ${v.warning}`;
+      } else {
+        hintEl.style.color = "var(--ok)";
+        hintEl.textContent = `✓ 已完整分配 ${v.allocatedG}g / ${totalW}g`;
+      }
+      return { allocs, v };
+    }
+
+    modeSel.addEventListener("change", () => {
+      assignWrap.classList.toggle("hidden", modeSel.value !== "assign");
+      manualWrap.classList.toggle("hidden", modeSel.value !== "manual");
+      if (modeSel.value === "manual") updateHint();
+    });
+    body.querySelectorAll("[data-split-member]").forEach((inp) => inp.addEventListener("input", updateHint));
+    if (resolved.mode === "manual") updateHint();
+
+    document.getElementById("saveSplitBtn").addEventListener("click", () => {
+      const enabled = document.getElementById("splitEnabledChk").checked;
+      if (!enabled) {
+        item.sharedSplit = null;
+      } else {
+        const mode = modeSel.value;
+        if (mode === "manual") {
+          const { allocs, v } = updateHint();
+          if (!v.valid) {
+            showToast(`⚠ ${v.error}`);
+            return;
+          }
+          item.sharedSplit = { enabled: true, mode: "manual", allocations: allocs };
+        } else if (mode === "assign") {
+          item.sharedSplit = { enabled: true, mode: "assign", assignedTo: document.getElementById("splitAssignSel").value };
+        } else {
+          item.sharedSplit = { enabled: true, mode: "equal" };
+        }
+      }
+      saveState();
+      closeModal("sharedSplitModal");
+      renderPack();
+      showToast("已更新多人分摊方案");
+    });
+
+    openModal("sharedSplitModal");
+  }
+
   function renderPack() {
     renderPackTabs();
     const pack = getActivePack();
     const m = computeActivePackMetrics(pack);
     syncTripMetaAndConsumablesUI(pack, m);
     renderTripRequirementsCard(pack, m);
+    renderTeamSplitCard(pack, m);
 
     if (pack3dViewer) {
       pack3dViewer.setPackRows(m.activeRows);
@@ -2193,6 +2496,7 @@
                   <td class="num">${r.isExcluded ? "不计入" : formatWeight(r.subtotalWeightG)}</td>
                   <td>
                     <div class="table-row-actions">
+                      <button class="btn btn-ghost btn-xs" data-pack-split="${r.id}">${r.sharedSplit?.enabled ? "已分摊" : "分摊"}</button>
                       <button class="btn btn-ghost btn-xs" data-pack-replace="${r.id}">替换</button>
                       <button class="btn btn-ghost btn-xs danger-text" data-pack-remove="${r.id}">移除</button>
                     </div>
@@ -2700,12 +3004,78 @@
       renderShellFinder();
     });
 
-    // Catalog filters
+    // Catalog filters & v0.4 scenario bar
     document.getElementById("categoryPills").addEventListener("click", (e) => {
       const btn = e.target.closest("[data-cat]");
       if (!btn) return;
       state.category = btn.dataset.cat;
       renderCatalog();
+    });
+    document.getElementById("scenarioPills")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-scenario-id]");
+      if (!btn) return;
+      state.scenarioId = btn.dataset.scenarioId;
+      state.sortBy = "rating-desc";
+      document.getElementById("sortSelect").value = "rating-desc";
+      renderCatalog();
+    });
+
+    // v0.4 GPX Import & Custom Trail creation
+    document.getElementById("importGpxBtn")?.addEventListener("click", () => {
+      document.getElementById("importGpxInput").click();
+    });
+    document.getElementById("importGpxInput")?.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = "";
+      if (!file || !GPX) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const res = GPX.parseGPXString(String(reader.result || ""), file.name.replace(/\.gpx$/i, ""));
+        if (!res.ok) {
+          showToast(`⚠ ${res.error}`);
+          return;
+        }
+        state.customTrails.unshift(res.trail);
+        state.activeTerrainTrailId = res.trail.id;
+        saveState();
+        updateStaticCountsAndBadges();
+        renderTrails();
+        ensureTerrainViewer();
+        showToast(`GPX 导入成功：「${res.trail.title}」（${res.trail.gpxStats.distanceKm}km，爬升 ${res.trail.gpxStats.gainM}m）`);
+      };
+      reader.readAsText(file);
+    });
+    document.getElementById("openCustomTrailBtn")?.addEventListener("click", () => {
+      document.getElementById("customTrailForm").reset();
+      openModal("customTrailModal");
+    });
+    document.getElementById("customTrailForm")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!GPX) return;
+      const fd = new FormData(e.target);
+      const res = GPX.createCustomTrail({
+        title: fd.get("title"),
+        region: fd.get("region"),
+        distanceKm: fd.get("distanceKm"),
+        days: fd.get("days"),
+        gainM: fd.get("gainM"),
+        maxAltM: fd.get("maxAltM"),
+        lodging: fd.get("lodging"),
+        weatherAlert: fd.get("weatherAlert"),
+        notes: fd.get("notes")
+      });
+      if (!res.ok) {
+        showToast(`⚠ ${res.error}`);
+        return;
+      }
+      state.customTrails.unshift(res.trail);
+      state.activeTerrainTrailId = res.trail.id;
+      saveState();
+      updateStaticCountsAndBadges();
+      closeModal("customTrailModal");
+      renderTrails();
+      ensureTerrainViewer();
+      showToast(`已创建自定义线路「${res.trail.title}」并加载到 3D 地形沙盘`);
     });
     document.getElementById("searchInput").addEventListener("input", (e) => {
       state.search = e.target.value;
@@ -2830,6 +3200,39 @@
       const importBtn = e.target.closest("[data-import-trail]");
       if (importBtn) {
         importTrailToPack(importBtn.dataset.importTrail, importBtn.dataset.importMode || "new");
+        return;
+      }
+
+      const expGpxBtn = e.target.closest("[data-export-gpx]");
+      if (expGpxBtn && GPX) {
+        const trail = getAllTrails().find((t) => t.id === expGpxBtn.dataset.exportGpx);
+        if (trail) {
+          const xml = GPX.exportTrailToGPX(trail);
+          const blob = new Blob([xml], { type: "application/gpx+xml" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `${trail.title.replace(/[^\u4e00-\u9fa5a-zA-Z0-9_-]/g, "_")}.gpx`;
+          a.click();
+          URL.revokeObjectURL(url);
+          showToast(`已导出 GPX 轨迹文件「${trail.title}」`);
+        }
+        return;
+      }
+
+      const delTrailBtn = e.target.closest("[data-delete-trail]");
+      if (delTrailBtn) {
+        const tid = delTrailBtn.dataset.deleteTrail;
+        if (!confirm("确定删除这条自定义线路吗？（已基于它创建的行程清单不会被删除）")) return;
+        state.customTrails = state.customTrails.filter((t) => t.id !== tid);
+        if (state.activeTerrainTrailId === tid) {
+          state.activeTerrainTrailId = window.OUTDOOR_DATA.trails[0].id;
+        }
+        saveState();
+        updateStaticCountsAndBadges();
+        renderTrails();
+        ensureTerrainViewer();
+        showToast("已删除自定义线路");
         return;
       }
 
@@ -2995,6 +3398,12 @@
         return;
       }
 
+      const splitBtn = e.target.closest("[data-pack-split]");
+      if (splitBtn) {
+        openSharedSplitModal(splitBtn.dataset.packSplit);
+        return;
+      }
+
       const repBtn = e.target.closest("[data-pack-replace]");
       if (repBtn) {
         openTripPickerModal({ mode: "replace", replaceItemId: repBtn.dataset.packReplace });
@@ -3145,6 +3554,11 @@
       );
     } else if (migrationResult.status === "failed") {
       showToast(`⚠ 旧版数据迁移失败：${migrationResult.error}（已保留原始旧数据）`);
+    }
+
+    // Register PWA Service Worker for offline mountain usage
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost")) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
     }
   }
 

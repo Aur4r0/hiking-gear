@@ -3,8 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#1e3a2f" />
   <title>山径装备志 · TrailGear — 智能户外装备管理与徒步配装决策</title>
-  <link rel="stylesheet" href="styles.css?v=0.3.2" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="styles.css?v=0.4.0" />
 </head>
 <body>
   <!-- Top Navigation -->
@@ -71,6 +73,12 @@
       <div class="filter-bar">
         <div class="category-pills" id="categoryPills" role="tablist" aria-label="装备分类"></div>
 
+        <div class="scenario-bar" aria-label="场景化智能推荐">
+          <span class="scenario-bar-label">✦ 场景化推荐：</span>
+          <div class="scenario-pills" id="scenarioPills"></div>
+          <span class="scenario-desc" id="scenarioDesc"></span>
+        </div>
+
         <div class="filter-controls">
           <div class="search-box">
             <span class="search-icon" aria-hidden="true">⌕</span>
@@ -114,10 +122,15 @@
 
     <!-- ==================== VIEW 2: TRAIL GUIDES ==================== -->
     <section class="view-section" id="view-trails">
-      <div class="section-head">
+      <div class="section-head pack-header">
         <div>
           <h2>线路 + 装备实战清单</h2>
-          <p class="section-sub">先在 3D 地形沙盘里看海拔起伏与沿线天气，再决定带什么。点击「导入为独立清单」可自动创建该线路专属背包。</p>
+          <p class="section-sub">先在 3D 地形沙盘里看海拔起伏与沿线天气，支持导入 GPX 轨迹或新建自定义线路，并一键生成专属行程。</p>
+        </div>
+        <div class="pack-head-actions">
+          <button type="button" class="btn btn-primary btn-sm" id="importGpxBtn">↑ 导入 GPX 轨迹</button>
+          <input type="file" id="importGpxInput" accept=".gpx,application/gpx+xml,text/xml" class="hidden" />
+          <button type="button" class="btn btn-outline btn-sm" id="openCustomTrailBtn">+ 新建自定义线路</button>
         </div>
       </div>
 
@@ -378,6 +391,9 @@
       <!-- Gear Missing & Safety Readiness Check (FR-06) -->
       <section class="req-card" id="tripRequirementsCard" aria-label="装备缺失与准备进度检查"></section>
 
+      <!-- Multi-Person Shared Gear Splitting (FR-10) -->
+      <section class="team-split-card" id="teamSplitCard" aria-label="多人装备分摊"></section>
+
       <!-- Pack Items Table/List -->
       <div class="pack-table-wrap" id="packTableWrap"></div>
     </section>
@@ -549,6 +565,56 @@
     </div>
   </div>
 
+  <!-- Modal: Create Custom Trail (v0.4) -->
+  <div class="modal-backdrop hidden" id="customTrailModal" role="dialog" aria-modal="true" aria-labelledby="customTrailTitle">
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <h3 id="customTrailTitle">新建自定义徒步线路</h3>
+        <button class="modal-close" data-close="customTrailModal" aria-label="关闭">✕</button>
+      </div>
+      <form id="customTrailForm" class="custom-form">
+        <div class="form-row">
+          <label>线路名称 *<input type="text" name="title" required placeholder="例如：清凉峰两日环线" /></label>
+          <label>地区 / 山脉<input type="text" name="region" placeholder="例如：浙江临安 · 天目山脉" /></label>
+        </div>
+        <div class="form-row">
+          <label>总距离 (km) *<input type="number" name="distanceKm" min="1" max="500" step="0.5" value="22" required /></label>
+          <label>预计天数 *<input type="number" name="days" min="1" max="30" value="2" required /></label>
+        </div>
+        <div class="form-row">
+          <label>累计爬升 (m)<input type="number" name="gainM" min="0" max="15000" value="1200" /></label>
+          <label>最高海拔 (m)<input type="number" name="maxAltM" min="100" max="8848" value="1787" /></label>
+        </div>
+        <div class="form-row">
+          <label>默认住宿方式
+            <select name="lodging">
+              <option value="camp" selected>自背露营</option>
+              <option value="inn">轻装客栈 / 民宿</option>
+              <option value="dayhike">一日轻徒步</option>
+            </select>
+          </label>
+          <label>天气/风险提示<input type="text" name="weatherAlert" placeholder="例如：山脊大风、易起雾" /></label>
+        </div>
+        <label>线路备注<textarea name="notes" rows="2" placeholder="记录交通、水源补给点或装备注意事项..."></textarea></label>
+        <div class="form-actions">
+          <button type="button" class="btn btn-ghost" data-close="customTrailModal">取消</button>
+          <button type="submit" class="btn btn-primary">创建并加载到 3D 沙盘</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Shared Gear Split Config (FR-10) -->
+  <div class="modal-backdrop hidden" id="sharedSplitModal" role="dialog" aria-modal="true" aria-labelledby="sharedSplitTitle">
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <h3 id="sharedSplitTitle">多人共享装备分摊</h3>
+        <button class="modal-close" data-close="sharedSplitModal" aria-label="关闭">✕</button>
+      </div>
+      <div id="sharedSplitBody"></div>
+    </div>
+  </div>
+
   <!-- Modal: 30s Shell Finder Wizard -->
   <div class="modal-backdrop hidden" id="shellFinderModal" role="dialog" aria-modal="true" aria-labelledby="shellFinderTitle">
     <div class="modal-card modal-lg">
@@ -624,24 +690,27 @@
   <!-- Footer -->
   <footer class="footer">
     <div class="container footer-inner">
-      <p><strong>山径装备志 · v0.3</strong> — 零构建纯前端应用，标准化装备数据、个人装备资产库、动态行程配重与缺失检查全部保存在浏览器 LocalStorage 中。</p>
+      <p><strong>山径装备志 · v0.4</strong> — 零构建纯前端 PWA 离线应用，支持场景化推荐、个人装备资产库、GPX 轨迹导入、多人装备分摊与动态行程配重。</p>
       <p class="footer-note">免责提示：装备参考参数与编辑评价已明确区分来源，选购请以品牌官方最新参数为准；装备准备进度不代表户外安全保证，请结合实时天气与个人体能谨慎出行。</p>
     </div>
   </footer>
 
-  <script src="js/validation.js?v=0.3.2"></script>
-  <script src="js/weight.js?v=0.3.2"></script>
-  <script src="js/storage.js?v=0.3.2"></script>
-  <script src="js/migration.js?v=0.3.2"></script>
-  <script src="js/personal-gear.js?v=0.3.2"></script>
-  <script src="js/packing-list.js?v=0.3.2"></script>
-  <script src="js/requirements.js?v=0.3.2"></script>
-  <script src="js/compare.js?v=0.3.2"></script>
-  <script src="js/export.js?v=0.3.2"></script>
-  <script src="data.js?v=0.3.2"></script>
-  <script src="brand-logos.js?v=0.3.2"></script>
-  <script src="webgl-core.js?v=0.3.2"></script>
-  <script src="3d-scenes.js?v=0.3.2"></script>
-  <script src="app.js?v=0.3.2"></script>
+  <script src="js/validation.js?v=0.4.0"></script>
+  <script src="js/weight.js?v=0.4.0"></script>
+  <script src="js/storage.js?v=0.4.0"></script>
+  <script src="js/migration.js?v=0.4.0"></script>
+  <script src="js/personal-gear.js?v=0.4.0"></script>
+  <script src="js/packing-list.js?v=0.4.0"></script>
+  <script src="js/requirements.js?v=0.4.0"></script>
+  <script src="js/compare.js?v=0.4.0"></script>
+  <script src="js/export.js?v=0.4.0"></script>
+  <script src="js/recommendation.js?v=0.4.0"></script>
+  <script src="js/shared-gear.js?v=0.4.0"></script>
+  <script src="js/gpx.js?v=0.4.0"></script>
+  <script src="data.js?v=0.4.0"></script>
+  <script src="brand-logos.js?v=0.4.0"></script>
+  <script src="webgl-core.js?v=0.4.0"></script>
+  <script src="3d-scenes.js?v=0.4.0"></script>
+  <script src="app.js?v=0.4.0"></script>
 </body>
 </html>

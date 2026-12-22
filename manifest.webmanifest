@@ -1,0 +1,17 @@
+{
+  "name": "山径装备志 · TrailGear",
+  "short_name": "山径装备志",
+  "description": "面向徒步场景的离线智能户外装备管理与配装决策工具",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f6f5f0",
+  "theme_color": "#1e3a2f",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "assets/gears/arc-beta-lt.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}
