@@ -36,15 +36,6 @@
       .trim();
   }
 
-  function escapeXml(str) {
-    return String(str || "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&apos;");
-  }
-
   /**
    * Parse standard GPX 1.0 / 1.1 XML string into a TrailGear trail object
    * with 3D-terrain-compatible waypoints.
@@ -62,6 +53,7 @@
     // Extract trackpoints (<trkpt>) or routepoints (<rtept>)
     const points = [];
     const ptRegex = /<(?:trkpt|rtept)\s+([^>]+?)(?:\/>|>([\s\S]*?)<\/(?:trkpt|rtept)>)/gi;
+    let lastEnd = 0;
     let m;
     while ((m = ptRegex.exec(raw)) !== null) {
       const attrs = m[1];
@@ -74,7 +66,9 @@
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
       const eleM = inner.match(/<ele>([^<]+)<\/ele>/i);
       const ele = eleM && Number.isFinite(Number(eleM[1])) ? Number(eleM[1]) : null;
-      points.push({ lat, lon, ele });
+      const newSegment = /<(?:trkseg|rte)[\s>]/i.test(raw.slice(lastEnd, m.index));
+      points.push({ lat, lon, ele, newSegment });
+      lastEnd = ptRegex.lastIndex;
     }
 
     if (points.length < 2) {
@@ -106,7 +100,7 @@
           maxEleIdx = idx;
         }
       }
-      if (idx > 0) {
+      if (idx > 0 && !pt.newSegment) {
         const prev = points[idx - 1];
         totalKm += haversineKm(prev.lat, prev.lon, pt.lat, pt.lon);
         if (pt.ele !== null && prev.ele !== null) {
@@ -139,10 +133,10 @@
       const pt = points[pIdx];
       const u = ((pt.lon - minLon) / lonSpan) * 1.5 - 0.75;
       const v = ((pt.lat - minLat) / latSpan) * 1.1 - 0.55;
-      const altM = pt.ele !== null ? Math.round(pt.ele) : 1200 + i * 250;
+      const altM = pt.ele !== null ? Math.round(pt.ele) : null;
       const isHigh = altM >= 2500;
       return {
-        name: wpLabels[i] || `节点 ${i + 1}`,
+        name: i === 0 ? wpLabels[0] : i === sampleIndices.length - 1 ? wpLabels[3] : pIdx === maxEleIdx ? "最高采样点" : "途中节点",
         u: Math.round(u * 100) / 100,
         v: Math.round(v * 100) / 100,
         altM,
@@ -189,6 +183,7 @@
       id: `custom-gpx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       isCustomTrail: true,
       sourceType: "gpx",
+      originalGpx: raw,
       title,
       region: "GPX 轨迹导入 · 自定义线路",
       difficulty: `累计爬升 ${Math.round(gainM)}m · 最高 ${hasEle ? Math.round(maxEle) + "m" : "未知"}`,
@@ -261,35 +256,23 @@
     };
   }
 
-  /**
-   * Export any trail's waypoints as a standard GPX 1.1 XML string.
-   */
+  // 沙盘只用于展示，不能根据采样点重建轨迹。
   function exportTrailToGPX(trail) {
-    const wps = trail?.topo?.waypoints || [];
-    const trkpts = wps
-      .map((wp, idx) => {
-        const lat = wp.lat !== undefined ? wp.lat : 27.5 + (wp.v || 0) * 0.08;
-        const lon = wp.lon !== undefined ? wp.lon : 114.1 + (wp.u || 0) * 0.08;
-        const ele = wp.altM ?? 1000 + idx * 200;
-        return `      <trkpt lat="${lat.toFixed(6)}" lon="${lon.toFixed(6)}"><ele>${ele}</ele><name>${escapeXml(wp.name)}</name></trkpt>`;
-      })
-      .join("\n");
+    return trail?.sourceType === "gpx" && typeof trail.originalGpx === "string" && trail.originalGpx
+      ? trail.originalGpx : null;
+  }
 
-    return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="TrailGear v0.4" xmlns="http://www.topografix.com/GPX/1/1">
-  <trk>
-    <name>${escapeXml(trail?.title || "TrailGear Route")}</name>
-    <trkseg>
-${trkpts}
-    </trkseg>
-  </trk>
-</gpx>`;
+  function altitudeLabel(trail, wp) {
+    if (!Number.isFinite(wp.altM)) return "海拔未知";
+    const source = trail.sourceType === "manual" ? "估算" : trail.originalGpx ? "GPX" : "示意";
+    return `海拔 ${wp.altM}m（${source}）`;
   }
 
   return {
     haversineKm,
     parseGPXString,
     createCustomTrail,
+    altitudeLabel,
     exportTrailToGPX
   };
 });

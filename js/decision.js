@@ -23,6 +23,29 @@
     root.TGCompare ||
     (typeof require === "function" ? require("./compare.js") : null);
 
+  function priceOf(gear) {
+    const price = gear.referencePrice ?? gear.price;
+    return Number.isFinite(price) && price >= 0 ? price : null;
+  }
+
+  function withinCap(gear, cap) {
+    const price = priceOf(gear);
+    return price !== null && (cap == null || price <= cap);
+  }
+
+  function shellCandidates(gears, scene, cap) {
+    const scenario = { ridge: "rainy", alpine: "heavy" }[scene];
+    const eligible = [], over = [], unknown = [];
+    for (const gear of gears) {
+      if (gear.category !== "shell") continue;
+      if (scenario && rec.scoreGearForScenario(gear, scenario).disqualifiedReason) continue;
+      if (priceOf(gear) === null) unknown.push(gear);
+      else if (withinCap(gear, cap)) eligible.push(gear);
+      else over.push({ gear, extra: priceOf(gear) - cap });
+    }
+    return { eligible, over: over.sort((a,b) => a.extra - b.extra), unknown };
+  }
+
   const DEFAULT_RATES = {
     JPY: { code: "JPY", label: "日元 (JPY)", symbol: "¥", rateToCny: 0.048, defaultTaxPct: 13 },
     USD: { code: "USD", label: "美元 (USD)", symbol: "$", rateToCny: 7.2, defaultTaxPct: 13 },
@@ -54,11 +77,7 @@
 
     const filtered = (gears || []).filter((g) => {
       if (category !== "all" && g.category !== category) return false;
-      const p = g.referencePrice ?? g.price;
-      if (budgetCap !== null && Number.isFinite(budgetCap) && p !== null && p > budgetCap) {
-        return false;
-      }
-      return true;
+      return budgetCap === null || withinCap(g, budgetCap);
     });
 
     return filtered
@@ -147,7 +166,7 @@
     const baseSlots = [
       { slotId: "shell", label: "防雨冲锋衣", filter: (g) => g.category === "shell" },
       { slotId: "insulation", label: "保暖层", filter: (g) => g.category === "insulation" },
-      { slotId: "pack", label: "徒步背包", filter: (g) => g.category === "pack" && (lodging === "camp" ? (g.specs?.capacityL || 50) >= 45 : true) },
+      { slotId: "pack", label: "徒步背包", filter: (g) => g.category === "pack" && (lodging === "camp" ? Number(g.specs?.capacityL) >= 45 : true) },
       { slotId: "footwear", label: "徒步鞋", filter: (g) => g.category === "footwear" },
       { slotId: "headlamp", label: "照明头灯", filter: (g) => g.category === "accessories" && /头灯|nu25/i.test(g.name) },
       { slotId: "poles", label: "登山杖", filter: (g) => g.category === "accessories" && /杖|pole/i.test(g.name) }
@@ -162,197 +181,123 @@
     return baseSlots;
   }
 
-  function summarizePlan(id, label, desc, chosenSlots, budgetCap) {
-    let baseWeightG = 0;
-    let totalWeightG = 0;
-    let newSpendCny = 0;
-    let reusedOwnedCount = 0;
-
-    chosenSlots.forEach((entry) => {
-      const w = entry.weightG || 0;
-      totalWeightG += w;
-      if (entry.carryType !== "worn") baseWeightG += w;
-      if (entry.isReusedOwned) {
-        reusedOwnedCount++;
-      } else {
-        newSpendCny += entry.price || 0;
-      }
-    });
-
-    return {
-      id,
-      label,
-      desc,
-      items: chosenSlots,
-      baseWeightG: Math.round(baseWeightG),
-      totalWeightG: Math.round(totalWeightG),
-      newSpendCny: Math.round(newSpendCny),
-      reusedOwnedCount,
-      withinBudget: budgetCap === null || newSpendCny <= budgetCap
-    };
-  }
-
-  /**
-   * 3. Multi-Plan Loadout Comparison under Budget Constraint + Owned Gear Reuse.
-   * Generates 3 plans:
-   *   - budget: Lowest new spend (maximizing owned reuse)
-   *   - balanced: Best weight-savings upgrades within budgetCap (lowest CNY/100g greedy)
-   *   - ultralight: Lightest possible safe kit across catalog (benchmark)
-   */
-  function generateMultiPlanComparison({ lodging = "camp", budgetCap = 4000, personalGears = [], catalogGears = [] }) {
-    const slots = getKitSlots(lodging);
-    const ownedList = (personalGears || []).filter((g) => g.status === "owned");
-    const cap = budgetCap !== null && budgetCap !== undefined && budgetCap !== "" ? Math.max(0, Number(budgetCap)) : null;
-
-    const slotOptions = slots.map((slot) => {
-      const ownedMatch = ownedList.find((pg) => {
-        const catObj = pg.gearId ? catalogGears.find((c) => c.id === pg.gearId) : null;
-        return slot.filter(catObj || pg);
-      });
-      const catalogCandidates = (catalogGears || [])
-        .filter(slot.filter)
-        .filter((g) => (g.weight?.value ?? g.weightG) > 0 && (g.referencePrice ?? g.price) !== null);
-      return { slot, ownedMatch, catalogCandidates };
-    });
-
-    // Plan A: Budget-First (reuse owned at ¥0, otherwise pick cheapest catalog item)
-    const budgetSlots = slotOptions.map(({ slot, ownedMatch, catalogCandidates }) => {
-      if (ownedMatch) {
-        return {
-          slotId: slot.slotId,
-          slotLabel: slot.label,
-          gearId: ownedMatch.gearId || null,
-          personalGearId: ownedMatch.id,
-          name: ownedMatch.name,
-          brand: ownedMatch.brand,
-          category: ownedMatch.category,
-          carryType: ownedMatch.defaultCarry || (ownedMatch.category === "footwear" ? "worn" : "base"),
-          weightG: ownedMatch.actualWeight || 0,
-          price: 0,
-          isReusedOwned: true
-        };
-      }
-      const cheapest = [...catalogCandidates].sort((a, b) => (a.referencePrice ?? a.price) - (b.referencePrice ?? b.price))[0];
-      if (!cheapest) return null;
-      return {
-        slotId: slot.slotId,
-        slotLabel: slot.label,
-        gearId: cheapest.id,
-        personalGearId: null,
-        name: cheapest.name,
-        brand: cheapest.brand,
-        category: cheapest.category,
-        carryType: cheapest.defaultCarry || "base",
-        weightG: cheapest.weight?.value ?? cheapest.weightG,
-        price: cheapest.referencePrice ?? cheapest.price,
-        isReusedOwned: false
-      };
-    }).filter(Boolean);
-
-    // Plan B: Balanced within budgetCap — start from Plan A, greedily apply best CNY/100g upgrades within remaining budget
-    const balancedSlots = budgetSlots.map((s) => ({ ...s }));
-    let currentSpend = balancedSlots.reduce((sum, s) => sum + (s.isReusedOwned ? 0 : s.price), 0);
-
-    if (cap === null || currentSpend < cap) {
-      const remaining = cap === null ? Number.POSITIVE_INFINITY : cap - currentSpend;
-      let budgetLeft = remaining;
-
-      // Build candidate upgrades sorted by lowest costPer100g
-      const upgradePool = [];
-      slotOptions.forEach(({ slot, catalogCandidates }, idx) => {
-        const cur = balancedSlots[idx];
-        if (!cur) return;
-        catalogCandidates.forEach((cand) => {
-          const cw = cand.weight?.value ?? cand.weightG;
-          const cp = cand.referencePrice ?? cand.price;
-          const savedG = cur.weightG - cw;
-          const deltaCost = cur.isReusedOwned ? cp : cp - cur.price;
-          if (savedG > 15 && deltaCost > 0) {
-            upgradePool.push({
-              idx,
-              slot,
-              cand,
-              savedG,
-              deltaCost,
-              costPer100g: Math.round((deltaCost / savedG) * 100)
-            });
-          }
-        });
-      });
-
-      upgradePool.sort((a, b) => a.costPer100g - b.costPer100g);
-      const upgradedSlotIdx = new Set();
-      upgradePool.forEach((up) => {
-        if (upgradedSlotIdx.has(up.idx)) return;
-        if (up.deltaCost <= budgetLeft) {
-          balancedSlots[up.idx] = {
-            slotId: up.slot.slotId,
-            slotLabel: up.slot.label,
-            gearId: up.cand.id,
-            personalGearId: null,
-            name: up.cand.name,
-            brand: up.cand.brand,
-            category: up.cand.category,
-            carryType: up.cand.defaultCarry || "base",
-            weightG: up.cand.weight?.value ?? up.cand.weightG,
-            price: up.cand.referencePrice ?? up.cand.price,
-            isReusedOwned: false,
-            upgradedNote: `较省钱款减重 ${up.savedG}g（¥${up.costPer100g}/100g）`
-          };
-          budgetLeft -= up.deltaCost;
-          upgradedSlotIdx.add(up.idx);
+  // 按必需类别逐一扩展组合。若某组合更贵且不更轻，后续添加相同装备也不会胜出。
+  function lightestKit(groups, cap) {
+    let frontier = [{ cost: 0, grams: 0, items: [] }];
+    for (const options of groups) {
+      const next = [];
+      for (const plan of frontier) {
+        for (const item of options) {
+          const cost = plan.cost + item.price;
+          if (item.weightG === null || (cap !== null && cost > cap)) continue;
+          next.push({ cost, grams: plan.grams + item.weightG, items: [...plan.items, item] });
         }
+      }
+      next.sort((a,b) => a.cost - b.cost || a.grams - b.grams);
+      let min = Infinity;
+      frontier = next.filter(plan => {
+        if (plan.grams >= min) return false;
+        min = plan.grams;
+        return true;
       });
     }
+    return frontier.at(-1)?.items;
+  }
 
-    // Plan C: Ultralight Benchmark (lightest catalog item per slot, reusing owned if owned is already <= lightest)
-    const ultralightSlots = slotOptions.map(({ slot, ownedMatch, catalogCandidates }) => {
-      const lightest = [...catalogCandidates].sort((a, b) => (a.weight?.value ?? a.weightG) - (b.weight?.value ?? b.weightG))[0];
-      if (ownedMatch && lightest && ownedMatch.actualWeight && ownedMatch.actualWeight <= (lightest.weight?.value ?? lightest.weightG)) {
-        return {
-          slotId: slot.slotId,
-          slotLabel: slot.label,
-          gearId: ownedMatch.gearId || null,
-          personalGearId: ownedMatch.id,
-          name: ownedMatch.name,
-          brand: ownedMatch.brand,
-          category: ownedMatch.category,
-          carryType: ownedMatch.defaultCarry || "base",
-          weightG: ownedMatch.actualWeight,
-          price: 0,
-          isReusedOwned: true
-        };
+  function generateMultiPlanComparison({
+    lodging = "camp", budgetCap = 4000, personalGears = [], catalogGears = [], objective = "efficiency"
+  }) {
+    const weight = root.TGWeight || require("./weight");
+    const cap = budgetCap == null || budgetCap === "" ? null : Math.max(0, Number(budgetCap));
+    const catalog = new Map(catalogGears.map(g => [g.id, g]));
+    const owned = personalGears.filter(g => g.status === "owned");
+    const warnings = [];
+    const slots = getKitSlots(lodging);
+    const groups = slots.map(slot => {
+      const options = [];
+      function add(g, personal) {
+        const cat = personal ? catalog.get(g.gearId) : g;
+        const model = cat || g;
+        if (slot.slotId === "pack" && lodging === "camp" && model.category === "pack" && !model.specs?.capacityL) {
+          warnings.push(`${g.name} 容量待确认，未计入露营背包候选`);
+        }
+        if (!slot.filter(model)) return;
+        const grams = weight.resolveUnitWeightG(null, personal ? g : null, cat).unitWeightG;
+        if (!personal && (priceOf(g) === null || grams === null)) return;
+        options.push({
+          slotId: slot.slotId, slotLabel: slot.label, gearId: cat?.id || null,
+          personalGearId: personal ? g.id : null, name: g.name, brand: g.brand, category: model.category,
+          carryType: g.defaultCarry || cat?.defaultCarry || (model.category === "footwear" ? "worn" : "base"),
+          weightG: grams, price: personal ? 0 : priceOf(g), isReusedOwned: personal
+        });
       }
-      if (!lightest) return null;
-      return {
-        slotId: slot.slotId,
-        slotLabel: slot.label,
-        gearId: lightest.id,
-        personalGearId: null,
-        name: lightest.name,
-        brand: lightest.brand,
-        category: lightest.category,
-        carryType: lightest.defaultCarry || "base",
-        weightG: lightest.weight?.value ?? lightest.weightG,
-        price: lightest.referencePrice ?? lightest.price,
-        isReusedOwned: false
-      };
-    }).filter(Boolean);
-
-    const planBudget = summarizePlan("budget", "省钱复用方案", "最大化复用已有装备，缺失项选最低价安全款", budgetSlots, cap);
-    const planBalanced = summarizePlan("balanced", "预算内最优方案", cap !== null ? `在 ¥${cap.toLocaleString("zh-CN")} 预算内按最低「元/100g」自动减重升级` : "按最优减重性价比自动平衡", balancedSlots, cap);
-    const planUL = summarizePlan("ultralight", "极致轻量化标杆", "不设预算上限，探索全库最轻背负极限", ultralightSlots, cap);
-
-    [planBalanced, planUL].forEach((pl) => {
-      const savedG = Math.max(0, planBudget.baseWeightG - pl.baseWeightG);
-      const addedCny = Math.max(0, pl.newSpendCny - planBudget.newSpendCny);
-      pl.savedVsBudgetG = savedG;
-      pl.addedVsBudgetCny = addedCny;
-      pl.costPer100gVsBudget = savedG > 0 ? Math.round((addedCny / savedG) * 100) : null;
+      owned.forEach(g => add(g, true));
+      catalogGears.forEach(g => add(g, false));
+      options.sort((a,b) => a.price - b.price || (a.weightG ?? Infinity) - (b.weightG ?? Infinity));
+      if (!options.length) warnings.push(`${slot.label} 缺少合适候选，无法计算完整方案`);
+      return options;
     });
 
-    return [planBudget, planBalanced, planUL];
+    function summarize(id, label, desc, items) {
+      const complete = items.length === slots.length;
+      const known = complete && items.every(i => i.weightG !== null);
+      const spend = items.reduce((sum,i) => sum + i.price, 0);
+      const sum = rows => rows.reduce((n,i) => n + Math.round(i.weightG), 0);
+      return {
+        id, label, desc, items, complete, warnings,
+        baseWeightG: known ? sum(items.filter(i => i.carryType === "base")) : null,
+        totalWeightG: known ? sum(items) : null,
+        newSpendCny: complete ? spend : null,
+        reusedOwnedCount: items.filter(i => i.isReusedOwned).length,
+        shortfall: complete && cap !== null ? Math.max(0, spend - cap) : 0,
+        withinBudget: complete && (cap === null || spend <= cap)
+      };
+    }
+
+    const cheapest = groups.map(options => options[0]).filter(Boolean);
+    const budget = summarize("budget", "省钱复用", "新增支出最低，已拥有的装备按零支出复用。", cheapest);
+    const exact = objective === "lightest";
+    let selected = null;
+    if (budget.withinBudget && exact) {
+      selected = lightestKit(groups, cap);
+    } else if (budget.withinBudget && budget.totalWeightG !== null) {
+      // 按每克成本从低到高挑选，每类最多升级一次，不承诺全局最轻。
+      selected = [...cheapest];
+      const upgrades = [];
+      groups.forEach((options, index) => {
+        for (const item of options) {
+          const extra = item.price - cheapest[index].price;
+          const saved = cheapest[index].weightG - item.weightG;
+          if (item.weightG !== null && saved > 0 && extra > 0) {
+            upgrades.push({ index, item, extra, ratio: extra / saved });
+          }
+        }
+      });
+      let remaining = (cap ?? Infinity) - budget.newSpendCny;
+      for (const {index, item, extra} of upgrades.sort((a,b) => a.ratio - b.ratio)) {
+        if (selected[index] !== cheapest[index] || extra > remaining) continue;
+        selected[index] = item;
+        remaining -= extra;
+      }
+    }
+    if (budget.withinBudget && !selected) warnings.push("重量待确认，当前预算下无法比较完整配装重量。");
+    const balanced = selected ? summarize("balanced",
+      exact ? (cap === null ? "总携行最轻" : "预算内最轻") : "优先减重性价比",
+      exact ? "在重量已知的组合中优先总携行最轻，同重选更省钱的方案。" : "按每百克减重成本依次升级，每类最多一次。", selected)
+      : { ...budget, id: "balanced" };
+    const lightest = lightestKit(groups, null);
+    const benchmark = lightest ? summarize("ultralight", "不限预算最轻参考", "比较已知重量，不设价格上限。", lightest)
+      : { ...budget, id: "ultralight" };
+    for (const plan of [balanced, benchmark]) {
+      if (budget.totalWeightG === null || plan.totalWeightG === null) continue;
+      plan.savedVsBudgetG = budget.totalWeightG - plan.totalWeightG;
+      plan.addedVsBudgetCny = plan.newSpendCny - budget.newSpendCny;
+      plan.costPer100gVsBudget = plan.savedVsBudgetG > 0
+        ? Math.round(plan.addedVsBudgetCny * 100 / plan.savedVsBudgetG) : null;
+    }
+    return [budget, balanced, benchmark];
   }
+
 
   /**
    * 4. Existing Trip Upgrade Roadmap: finds best weight-savings upgrades within upgradeBudget.
@@ -408,7 +353,7 @@
   }
 
   return {
-    DEFAULT_RATES,
+    DEFAULT_RATES, priceOf, withinCap, shellCandidates,
     scoreMultiObjective,
     calculateLandedCost,
     generateMultiPlanComparison,

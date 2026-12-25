@@ -23,6 +23,27 @@
     MIGRATION_BACKUP: "trailgear:v03:migrationBackup"
   };
 
+  // 保持原有本地键和迁移标识；备份文件版本独立升级。
+  const BACKUP_VERSION = "0.6.1";
+  const FIELDS = {
+    personalGear: [KEYS.PERSONAL_GEAR, []],
+    packingLists: [KEYS.PACKING_LISTS, []],
+    activePackId: [KEYS.ACTIVE_PACK_ID, null],
+    customGear: [KEYS.CUSTOM_GEAR, []],
+    settings: [KEYS.SETTINGS, {}],
+    customTrails: ["trailgear:v04:customTrails", []],
+    priceHistory: ["trailgear:v06:priceHistory", {}],
+    testLogs: ["trailgear:v06:testLogs", {}]
+  };
+
+  function snapshot(state) {
+    const data = {};
+    for (const key of Object.keys(FIELDS)) data[key] = state[key];
+    data.packingLists = state.packs;
+    data.customGear = state.personalGear.filter(g => g.gearId === null);
+    return data;
+  }
+
   const LEGACY_KEYS = {
     PACK_V1: "trailgear_my_pack_v1",
     PACKS_V2: "trailgear_packs_v2",
@@ -102,27 +123,39 @@
     }
 
     function loadAllV03() {
-      return {
-        schemaVersion: getRaw(KEYS.SCHEMA_VERSION),
-        personalGear: getJSON(KEYS.PERSONAL_GEAR, []),
-        packingLists: getJSON(KEYS.PACKING_LISTS, []),
-        activePackId: getJSON(KEYS.ACTIVE_PACK_ID, null),
-        customGear: getJSON(KEYS.CUSTOM_GEAR, []),
-        settings: getJSON(KEYS.SETTINGS, {})
-      };
+      const data = { schemaVersion: getRaw(KEYS.SCHEMA_VERSION) };
+      for (const [field, [key, fallback]] of Object.entries(FIELDS)) {
+        data[field] = getJSON(key, structuredClone(fallback));
+      }
+      return data;
     }
 
     function saveAllV03(payload) {
-      const results = [
-        setRaw(KEYS.SCHEMA_VERSION, SCHEMA_VERSION),
-        setJSON(KEYS.PERSONAL_GEAR, Array.isArray(payload.personalGear) ? payload.personalGear : []),
-        setJSON(KEYS.PACKING_LISTS, Array.isArray(payload.packingLists) ? payload.packingLists : []),
-        setJSON(KEYS.ACTIVE_PACK_ID, payload.activePackId || null),
-        setJSON(KEYS.CUSTOM_GEAR, Array.isArray(payload.customGear) ? payload.customGear : []),
-        setJSON(KEYS.SETTINGS, payload.settings && typeof payload.settings === "object" ? payload.settings : {})
-      ];
-      const failed = results.find((r) => !r.ok);
-      return failed || { ok: true };
+      const changes = [];
+      try {
+        for (const [field, [key]] of Object.entries(FIELDS)) {
+          if (payload[field] !== undefined) changes.push([key, JSON.stringify(payload[field])]);
+        }
+      } catch {
+        return { ok: false, error: "数据序列化失败" };
+      }
+      changes.push([KEYS.SCHEMA_VERSION, SCHEMA_VERSION]);
+      // localStorage 不支持事务，写入失败时按相反顺序恢复旧值。
+      const undo = [];
+      for (const [key, value] of changes) {
+        const old = getRaw(key);
+        if (old === value) continue;
+        const result = setRaw(key, value);
+        if (!result.ok) {
+          for (const [k, previous] of undo.reverse()) {
+            if (previous === null) remove(k);
+            else if (!setRaw(k, previous).ok) result.error += "；部分旧值无法恢复";
+          }
+          return result;
+        }
+        undo.push([key, old]);
+      }
+      return { ok: true };
     }
 
     return {
@@ -144,6 +177,7 @@
     SCHEMA_VERSION,
     KEYS,
     LEGACY_KEYS,
+    BACKUP_VERSION, FIELDS, snapshot,
     createStorageAdapter
   };
 });

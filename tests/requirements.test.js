@@ -40,7 +40,7 @@ test("Camping trip flags missing required shelter/bag/pad and matches owned pers
   assert.equal(tent.status, "missing");
 
   const water = check.results.find((r) => r.requirementId === "water-supply");
-  assert.equal(water.status, "satisfied");
+  assert.equal(water.status, "needs_confirm");
 
   assert.ok(check.readinessPct < 100);
   assert.ok(check.requiredMissingCount >= 4);

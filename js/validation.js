@@ -112,6 +112,7 @@
           .filter((s) => s && typeof s === "object")
           .map((s) => ({
             type: VALID_SOURCE_TYPES.includes(s.type) ? s.type : "unverified",
+            scope: ["model", "related"].includes(s.scope) ? s.scope : null,
             name: sanitizeText(s.name, "未注明来源"),
             url: sanitizeText(s.url) || null,
             checkedAt: sanitizeText(s.checkedAt) || null,
@@ -291,26 +292,23 @@
   /**
    * Get trustworthiness badge info for a catalog gear item (FR-02).
    */
-  function getTrustStatus(gear) {
-    const sources = Array.isArray(gear?.sources) ? gear.sources : [];
-    const hasOfficial = sources.some((s) => s.type === "official");
-    const hasTested = sources.some((s) => s.type === "tested") || (Array.isArray(gear?.testLogs) && gear.testLogs.length > 0);
-    const hasThirdParty = sources.some((s) => s.type === "third_party");
-    const weightSource = gear?.weight?.sourceType || "unverified";
+  // 只有明确标注同型号、可打开具体资料且列明字段的来源，才支持对应参数。
+  function isModelSource(source) {
+    if (source?.scope !== "model" || source.type !== "official" || !source.checkedAt || !source.fields?.length) return false;
+    try {
+      const url = new URL(source.url);
+      return url.protocol === "https:" && url.pathname !== "/";
+    } catch {
+      return false;
+    }
+  }
 
-    if (hasTested && hasOfficial) {
-      return { level: "verified", label: "官方参数 + 实测记录", badgeClass: "trust-verified" };
+  function getTrustStatus(gear) {
+    const fields = [...new Set((gear?.sources || []).filter(isModelSource).flatMap(s => s.fields))];
+    if (gear?.verifiedAt && gear.weight?.sourceType === "official" && fields.includes("weight")) {
+      return { level: "official", label: "部分参数有官方依据", badgeClass: "trust-official", fields };
     }
-    if (hasOfficial && gear?.verifiedAt) {
-      return { level: "official", label: "官方参考参数", badgeClass: "trust-official" };
-    }
-    if (hasThirdParty) {
-      return { level: "third_party", label: "第三方参考参数", badgeClass: "trust-third" };
-    }
-    if (weightSource === "unverified" || sources.length === 0 || !gear?.verifiedAt) {
-      return { level: "unverified", label: "参数待核实", badgeClass: "trust-unverified" };
-    }
-    return { level: "editorial", label: "编辑整理参考", badgeClass: "trust-editorial" };
+    return { level: "unverified", label: "参数待核实", badgeClass: "trust-unverified", fields: [] };
   }
 
   return {
@@ -331,6 +329,7 @@
     validateCatalogGears,
     validatePersonalGearInput,
     validatePackItemInput,
+    isModelSource,
     getTrustStatus
   };
 });

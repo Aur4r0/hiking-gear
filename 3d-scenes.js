@@ -440,7 +440,7 @@
         hudCtx.stroke();
 
         // Floating glass pill
-        const label = `${wp.name} · ${wp.altM}m`;
+        const label = `${wp.name} · ${window.TGGpx.altitudeLabel(currentTrail, wp)}`;
         hudCtx.font = `${isSel ? "700" : "600"} 11.5px -apple-system, "PingFang SC", sans-serif`;
         const tw = hudCtx.measureText(label).width;
         const pw = tw + 18;
@@ -883,22 +883,17 @@
       }
     );
 
-    function rebuildPackingLayout(rows) {
+    function rebuildPackingLayout(rows, unallocatedG = 0) {
       const zones = { bottom: [], core: [], outer: [], lid: [], external: [] };
       let packShell = null;
       const wornList = [];
 
-      rows.forEach((r) => {
-        if (r.gear.category === "pack") {
-          packShell = r;
-          return;
-        }
-        if (r.carryType === "worn") {
-          if (/杖/.test(r.gear.name)) zones.external.push(r);
-          else wornList.push(r);
-          return;
-        }
-        zones[assignPackingZone(r)].push(r);
+      let unknown = 0;
+      rows.forEach(r => {
+        if (r.carryType === "worn") wornList.push(r);
+        else if (r.subtotalWeightG == null) unknown++;
+        else if (r.gear.category === "pack" && !packShell) packShell = r;
+        else zones[assignPackingZone(r)].push(r);
       });
 
       const zoneCenters = {
@@ -913,14 +908,14 @@
       const zoneWeights = {};
 
       Object.keys(zones).forEach((z) => {
-        const w = zones[z].reduce((s, r) => s + r.gear.weightG * r.qty, 0);
+        const w = zones[z].reduce((s, r) => s + r.subtotalWeightG, 0);
         zoneWeights[z] = w;
         totalW += w;
         cogY += zoneCenters[z][1] * w;
         cogZ += zoneCenters[z][2] * w;
       });
       if (packShell) {
-        const pw = packShell.gear.weightG * packShell.qty;
+        const pw = packShell.subtotalWeightG;
         totalW += pw;
         cogY += -0.02 * pw;
         cogZ += -0.10 * pw;
@@ -945,6 +940,10 @@
         balanceMsg = "重心偏高（顶包过重），走窄山脊易失衡，建议精简顶包重量。";
       }
 
+      if (unknown || unallocatedG) {
+        balanceStatus = "incomplete";
+        balanceMsg = `已知重量不含 ${unknown} 件重量未知的装备，另有 ${unallocatedG} g 未分配。暂不判断重心。`;
+      }
       analysis = {
         packShell,
         zones,
@@ -1229,7 +1228,7 @@
           const g = node.row.gear;
           const zoneName = ZONE_META[node.zoneId]?.short || "";
           const line1 = `${g.name}`;
-          const line2 = `${g.brand} · ${zoneName} · ${g.weightG * node.row.qty}g（点击看实测）`;
+          const line2 = `${g.brand} · ${zoneName} · ${node.row.subtotalWeightG}g`;
           hudCtx.font = '700 12.5px -apple-system, "PingFang SC", sans-serif';
           const w1 = hudCtx.measureText(line1).width;
           hudCtx.font = '500 11px -apple-system, "PingFang SC", sans-serif';
@@ -1264,9 +1263,9 @@
     rafId = requestAnimationFrame(drawFrame);
 
     return {
-      setPackRows(rows) {
+      setPackRows(rows, unallocatedG) {
         currentRows = rows || [];
-        rebuildPackingLayout(currentRows);
+        rebuildPackingLayout(currentRows, unallocatedG);
       },
       setViewMode(mode) {
         viewMode = mode;

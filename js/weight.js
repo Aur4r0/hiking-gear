@@ -9,12 +9,12 @@
  *   4. null (unknown — NEVER silently treated as 0g)
  */
 (function (root, factory) {
-  const api = factory();
+  const api = factory(typeof module === "object" && module.exports ? require("./shared-gear") : root.TGSharedGear);
   if (typeof module === "object" && module.exports) {
     module.exports = api;
   }
   root.TGWeight = api;
-})(typeof globalThis !== "undefined" ? globalThis : window, function () {
+})(typeof globalThis !== "undefined" ? globalThis : window, function (shared) {
   "use strict";
 
   function toPositiveOrNull(val) {
@@ -79,7 +79,7 @@
     const fuelG = Math.max(0, Number(consumables.fuelG) || 0);
     const otherG = Math.max(0, Number(consumables.otherG) || 0);
     const waterG = Math.round(waterMl); // 1 ml ≈ 1 g
-    const totalG = Math.round(waterG + foodG + fuelG + otherG);
+    const totalG = waterG + Math.round(foodG) + Math.round(fuelG) + Math.round(otherG);
     return {
       waterG,
       foodG: Math.round(foodG),
@@ -108,6 +108,8 @@
     };
 
     const items = Array.isArray(pack?.items) ? pack.items : [];
+    const team = shared.normalizeMembers(pack?.teamMembers);
+    let unallocatedG = 0;
     const quickCons = calculateQuickConsumablesG(pack?.consumables);
 
     let baseWeightG = 0;
@@ -135,6 +137,9 @@
       const { unitWeightG, source: weightSource } = resolveUnitWeightG(item, personal, catalog);
       const unitPrice = resolveUnitPrice(personal, catalog);
       const subtotalWeightG = unitWeightG !== null ? Math.round(unitWeightG * qty) : null;
+      const share = shared.resolveShare(item, team, subtotalWeightG);
+      const carriedG = share ? share.allocations[team[0].id] : subtotalWeightG;
+      if (!isExcluded && share) unallocatedG += share.unallocatedG;
       const subtotalPrice = unitPrice !== null ? Math.round(unitPrice * qty) : null;
 
       const displayName = item.nameSnapshot || personal?.name || catalog?.name || "未知装备";
@@ -154,12 +159,12 @@
           unknownWeightCount++;
         } else {
           if (carryType === "worn") {
-            wornWeightG += subtotalWeightG;
+            wornWeightG += carriedG;
           } else if (carryType === "consumable") {
-            itemConsumableWeightG += subtotalWeightG;
+            itemConsumableWeightG += carriedG;
           } else {
-            baseWeightG += subtotalWeightG;
-            baseByCat[category] = (baseByCat[category] || 0) + subtotalWeightG;
+            baseWeightG += carriedG;
+            baseByCat[category] = (baseByCat[category] || 0) + carriedG;
           }
         }
 
@@ -191,6 +196,7 @@
         unitWeightG,
         weightSource,
         subtotalWeightG,
+        carriedG,
         unitPrice,
         subtotalPrice,
         personal,
@@ -198,6 +204,20 @@
         gear: gearView
       };
     });
+
+    // 保留整件小计供团队分配与编辑；模型只使用本人实际携带的克数。
+    const activeRows = resolvedRows.filter(r => !r.isExcluded);
+    const packingRows = activeRows.filter(r => r.carriedG !== 0)
+      .map(r => ({ ...r, subtotalWeightG: r.carriedG }));
+    for (const [key, name] of Object.entries({ waterG: "饮用水", foodG: "路餐", fuelG: "燃料", otherG: "其他消耗品" })) {
+      const grams = quickCons[key];
+      if (!grams) continue;
+      const id = "quick-" + key;
+      packingRows.push({
+        id, qty: 1, carryType: "consumable", subtotalWeightG: grams,
+        gear: { id, name, brand: "快速计重", category: "consumable", weightG: grams }
+      });
+    }
 
     const consumableWeightG = itemConsumableWeightG + quickCons.totalG;
     // FR-05 6.29: 出发负重 = 基础重量 + 消耗品重量
@@ -215,7 +235,7 @@
 
     return {
       rows: resolvedRows,
-      activeRows: resolvedRows.filter((r) => !r.isExcluded),
+      activeRows, packingRows, unallocatedG,
       baseWeightG: Math.round(baseWeightG),
       wornWeightG: Math.round(wornWeightG),
       itemConsumableWeightG: Math.round(itemConsumableWeightG),

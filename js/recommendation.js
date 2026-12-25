@@ -157,7 +157,7 @@
       if (wp > 0) {
         protScore = wp >= 28000 ? 95 : wp >= 25000 ? 88 : wp >= 20000 ? 82 : 64;
         if (specs.layers === 3) protScore = Math.min(100, protScore + 4);
-        protBasis = `${specs.layers || ""}L · 防水 ${wp}mm`;
+        protBasis = `${specs.layers || ""}L · 防水 ${specs.waterproofMinimum ? "≥" : ""}${wp}mm`;
       }
     } else if (cat === "footwear") {
       protScore = specs.waterproofTech ? 90 : 75;
@@ -377,7 +377,27 @@
     return candidates;
   }
 
+  function searchText(text) {
+    return String(text ?? "").normalize("NFKC").toLowerCase()
+      .replace(/\b(?:gtx|gore[\s‐‑–-]*tex)\b/g, "goretex")
+      .replace(/[’']/g, "").replace(/\s+/g, " ").trim();
+  }
+
+  function catalogMatch(gear, query, context = "") {
+    const term = searchText(query);
+    if (!term) return null;
+    const matches = values => values.some(value => searchText(value).includes(term));
+    const specs = gear.specs || {};
+    if (matches([specs.membraneTech, specs.waterproofTech, specs.material, gear.membrane])) return "material";
+    const brands = [gear.brand, gear.brandEn, gear.brandZh].filter(Boolean);
+    if (matches([gear.name, ...brands.map(brand => brand + " " + gear.name)])) return "model";
+    if (matches([context, ...(gear.scenarios || [])])) return "context";
+    if (matches([gear.summary, gear.buyingAdvice, gear.evaluation?.summary, ...(gear.pros || []), ...(gear.cons || [])])) return "mention";
+    return null;
+  }
+
   return {
+    catalogMatch,
     SCENARIOS,
     DIMENSION_LABELS,
     scoreGearForScenario,

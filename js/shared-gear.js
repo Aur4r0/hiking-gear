@@ -100,6 +100,14 @@
     };
   }
 
+  // 穿戴、手持装备不放入背包。分配超过总重时暂由本人携带，避免漏算。
+  function resolveShare(item, team, grams) {
+    if (!item.sharedSplit?.enabled || team.length < 2 || item.carryType === "worn" || grams == null) return null;
+    const { allocations } = buildSplitAllocations(item.sharedSplit, team, grams);
+    const check = validateSplit(allocations, grams);
+    return check.valid ? { allocations, unallocatedG: check.unallocatedG } : null;
+  }
+
   /**
    * Calculate per-member carried load across all active trip rows.
    * Non-shared items belong to the first member ("我").
@@ -127,20 +135,17 @@
       const w = r.subtotalWeightG;
       if (w === null || w === undefined) return;
 
-      if (r.sharedSplit && r.sharedSplit.enabled && team.length > 1) {
+      const share = resolveShare(r, team, w);
+      if (share) {
         totalSharedG += w;
-        const resolved = buildSplitAllocations(r.sharedSplit, team, w);
-        const check = validateSplit(resolved.allocations, w);
-        if (check.valid) {
-          totalUnallocatedG += check.unallocatedG;
-          team.forEach((m) => {
-            const share = resolved.allocations[m.id] || 0;
-            if (share > 0) {
-              loads[m.id].sharedCarryG += share;
-              loads[m.id].sharedItems.push({ name: r.gear.name, grams: share, totalG: w });
-            }
-          });
-        }
+        totalUnallocatedG += share.unallocatedG;
+        team.forEach(m => {
+          const grams = share.allocations[m.id];
+          if (grams > 0) {
+            loads[m.id].sharedCarryG += grams;
+            loads[m.id].sharedItems.push({ name: r.gear.name, grams, totalG: w });
+          }
+        });
         return;
       }
 
@@ -169,6 +174,7 @@
   }
 
   return {
+    resolveShare,
     normalizeMembers,
     buildSplitAllocations,
     validateSplit,

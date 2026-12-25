@@ -214,21 +214,16 @@
       // Special check for water supply consumable
       if (req.isConsumableCheck) {
         const waterMl = Number(pack?.consumables?.waterMl || 0);
-        if (waterMl > 0) {
-          return {
-            ...req,
-            status: "satisfied",
-            statusMeta: STATUS_META.satisfied,
-            detail: `已规划饮用水 ${waterMl} ml（约 ${(waterMl / 1000).toFixed(2)} kg）`,
-            matchedRows: [],
-            ownedSuggestions: []
-          };
-        }
+        const filled = Number.isFinite(waterMl) && waterMl > 0;
+        const confirmed = filled && pack.waterConfirmedMl === waterMl;
+        const status = !filled ? "missing" : confirmed ? "satisfied" : "needs_confirm";
+        const label = !filled ? "未填写" : confirmed ? "已确认补给计划" : "已填，待确认";
         return {
-          ...req,
-          status: "missing",
-          statusMeta: STATUS_META.missing,
-          detail: "消耗品面板中饮用水为 0 ml，请填写出发携带水量",
+          ...req, status,
+          statusMeta: { ...STATUS_META[status], label },
+          detail: filled
+            ? `携带 ${waterMl} ml · ${pack.waterPlan || "请结合路况核对补水安排"}`
+            : "请在消耗品面板填写携带水量",
           matchedRows: [],
           ownedSuggestions: []
         };

@@ -23,10 +23,6 @@
   const DEC = window.TGDecision;
   const LC = window.TGLifecycle;
 
-  const CUSTOM_TRAILS_KEY = "trailgear:v04:customTrails";
-  const PRICE_HISTORY_KEY = "trailgear:v06:priceHistory";
-  const TEST_LOGS_KEY = "trailgear:v06:testLogs";
-
   const storage = S.createStorageAdapter();
 
   const CATEGORY_COLORS = {
@@ -62,7 +58,7 @@
   const WEIGHT_SOURCE_LABELS = {
     override: { text: "手动覆盖", cls: "weight-src-override" },
     personal: { text: "个人实称", cls: "weight-src-personal" },
-    catalog: { text: "官方参考", cls: "" },
+    catalog: { text: "公共参考", cls: "" },
     unknown: { text: "未知重量", cls: "weight-src-unknown" }
   };
 
@@ -138,9 +134,9 @@
     priceRange: "all",
     sortBy: "rating-desc",
     compareIds: [],
-    customTrails: storage.getJSON(CUSTOM_TRAILS_KEY, []),
-    priceHistory: storage.getJSON(PRICE_HISTORY_KEY, {}),
-    testLogs: storage.getJSON(TEST_LOGS_KEY, {}),
+    customTrails: loaded.customTrails,
+    priceHistory: loaded.priceHistory,
+    testLogs: loaded.testLogs,
     personalGear: Array.isArray(loaded.personalGear) ? loaded.personalGear : [],
     personalFilters: {
       search: "",
@@ -169,24 +165,26 @@
     pendingPicker: null
   };
 
+  const compactPack = matchMedia("(max-width: 834px)");
+  const viewKey = "trailgear:packing:" + location.pathname;
+  let quickPackId = null;
+  let editingRow = null;
   let terrainViewer = null;
   let pack3dViewer = null;
   let membrane3dViewer = null;
 
-  function saveState() {
-    const res = storage.saveAllV03({
-      personalGear: state.personalGear,
-      packingLists: state.packs,
-      activePackId: state.activePackId,
-      customGear: state.personalGear.filter((g) => g.gearId === null),
-      settings: state.settings
-    });
-    storage.setJSON(CUSTOM_TRAILS_KEY, state.customTrails);
-    storage.setJSON(PRICE_HISTORY_KEY, state.priceHistory);
-    storage.setJSON(TEST_LOGS_KEY, state.testLogs);
-    if (!res.ok) {
-      showToast(`⚠ ${res.error}`);
-    }
+  function saveState(next = state) {
+    const res = storage.saveAllV03(S.snapshot(next));
+    if (!res.ok) showToast(`⚠ ${res.error}`);
+    return res.ok;
+  }
+
+  function saveTrail(trail) {
+    const customTrails = [trail, ...state.customTrails];
+    if (!saveState({ ...state, customTrails })) return false;
+    state.customTrails = customTrails;
+    state.activeTerrainTrailId = trail.id;
+    return true;
   }
 
   function getAllTrails() {
@@ -298,6 +296,11 @@
   // ---------- Navigation ----------
   function switchView(viewName, options = {}) {
     state.activeView = viewName;
+    try {
+      if (viewName === "mypack") sessionStorage.setItem(viewKey, "1");
+      else sessionStorage.removeItem(viewKey);
+    } catch { /* 禁用会话存储时仍可切换页面 */ }
+    window.scrollTo({ top: 0, behavior: "instant" });
     document.querySelectorAll(".nav-tab").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.view === viewName);
     });
@@ -334,21 +337,25 @@
         }
       });
     }
-    if (viewName === "catalog") renderCatalog();
+    if (viewName === "catalog") {
+      updateStaticCountsAndBadges();
+      renderCatalog();
+    }
   }
 
   function updateStaticCountsAndBadges() {
-    document.getElementById("navCatalogCount").textContent = catalogGears.length;
-    document.getElementById("navTrailsCount").textContent = getAllTrails().length;
+    document.getElementById("navCatalogCount").textContent = catalogGears.length + " 件";
+    document.getElementById("navTrailsCount").textContent = getAllTrails().length + " 条";
     const ownedCount = state.personalGear.filter((g) => g.status === "owned").length;
     const navPersonal = document.getElementById("navPersonalCount");
-    if (navPersonal) navPersonal.textContent = ownedCount;
+    if (navPersonal) navPersonal.textContent = ownedCount + " 件";
 
     const pack = getActivePack();
-    const activeQty = (pack?.items || [])
-      .filter((i) => i.status !== "excluded")
-      .reduce((sum, item) => sum + (item.qty || 1), 0);
-    document.getElementById("navPackCount").textContent = activeQty;
+    document.getElementById("navPackCount").textContent = PL.packingProgress(pack?.items).total + " 件";
+    const resume = document.getElementById("resumePack");
+    const next = PL.unfinishedPack(state.packs, state.activePackId);
+    resume.classList.toggle("hidden", !next);
+    if (next) resume.title = next.name;
 
     const shellCount = catalogGears.filter((g) => g.category === "shell").length;
     const heroShell = document.getElementById("heroShellCount");
@@ -381,7 +388,7 @@
       .join("");
   }
 
-  function getFilteredGears() {
+  function getFilteredGears(matches) {
     const kw = state.search.trim().toLowerCase();
     const list = catalogGears.filter((g) => {
       if (state.category !== "all" && g.category !== state.category) return false;
@@ -391,9 +398,9 @@
       if (state.ownedFilter === "owned" && ownedN === 0) return false;
       if (state.ownedFilter === "not-owned" && ownedN > 0) return false;
 
-      const price = g.referencePrice ?? g.price;
-      if (state.priceRange === "under1000" && (price === null || price >= 1000)) return false;
-      if (state.priceRange === "1000-2000" && (price === null || price < 1000 || price > 2000)) return false;
+      const price = DEC.priceOf(g);
+      if (state.priceRange === "under1000" && !DEC.withinCap(g, 1000)) return false;
+      if (state.priceRange === "1000-2000" && (price === null || price <= 1000 || price > 2000)) return false;
       if (state.priceRange === "2000-3500" && (price === null || price <= 2000 || price > 3500)) return false;
       if (state.priceRange === "over3500" && (price === null || price <= 3500)) return false;
 
@@ -404,21 +411,9 @@
             return t ? t.title : "";
           })
           .join(" ");
-        const haystack = [
-          g.name,
-          g.brand,
-          g.brandEn,
-          g.brandZh,
-          getCategoryLabel(g.category),
-          g.membrane,
-          g.summary,
-          g.buyingAdvice,
-          ...(g.scenarios || []),
-          trailNames
-        ]
-          .join(" ")
-          .toLowerCase();
-        if (!haystack.includes(kw)) return false;
+        const match = REC.catalogMatch(g, kw, getCategoryLabel(g.category) + " " + trailNames);
+        if (!match) return false;
+        matches.set(g.id, match);
       }
       return true;
     });
@@ -456,7 +451,8 @@
   function renderCatalog() {
     renderCategoryPills();
     renderScenarioBar();
-    let list = getFilteredGears();
+    const matches = new Map();
+    let list = getFilteredGears(matches);
 
     // Compute scenario match evaluations for every displayed item (FR-08)
     const evalMap = new Map();
@@ -468,6 +464,9 @@
       }
     }
 
+    // 同类命中保留用户选择的排序；仅编辑文案命中的结果排在规格和型号之后。
+    const matchOrder = { material: 0, model: 1, context: 2, mention: 3 };
+    if (matches.size) list.sort((a,b) => matchOrder[matches.get(a.id)] - matchOrder[matches.get(b.id)]);
     document.getElementById("resultsCount").textContent = `共找到 ${list.length} 件公共装备`;
 
     const grid = document.getElementById("gearGrid");
@@ -527,7 +526,9 @@
                 <span>${escapeHTML(g.membrane || getCategoryLabel(g.category))}</span>
               </div>
 
-              <p class="gear-summary">${escapeHTML(g.evaluation?.summary || g.summary || "")}</p>
+              ${matches.get(g.id) === "mention" ? '<small class="card-score-warn">仅文案提及 · 非规格命中</small>' : ""}
+              ${matches.get(g.id) === "material" ? '<small class="tag-owned">材质规格匹配</small>' : ""}
+              <p class="gear-summary">编辑意见 · ${escapeHTML(g.evaluation?.summary || g.summary || "")}</p>
             </div>
 
             <div class="gear-card-footer">
@@ -557,6 +558,12 @@
     return String(val);
   }
 
+  function evidenceBadge(gear) {
+    if (!gear) return '<small class="trust-badge trust-editorial">个人录入</small>';
+    const trust = V.getTrustStatus(gear);
+    return `<small class="trust-badge ${trust.badgeClass}">${trust.level === "unverified" ? "待核实" : "部分已核实"}</small>`;
+  }
+
   function openDetailModal(gearId) {
     const g = findCatalogGearById(gearId);
     if (!g) return;
@@ -565,7 +572,7 @@
     const ownedN = getOwnedCountForCatalog(g.id);
     const userLogs = state.testLogs[g.id] || [];
     const priceRecs = state.priceHistory[g.id] || [];
-    const trust = V.getTrustStatus({ ...g, testLogs: userLogs });
+    const trust = V.getTrustStatus(g);
     const basisText = V.WEIGHT_BASIS_LABELS[g.weight?.basis] || "单件";
     const weightDetail = `${formatWeight(g.weight?.value)} · ${basisText}${g.weight?.size ? ` (${g.weight.size})` : ""}${g.weight?.includesPackaging ? " · 含包装" : ""}`;
 
@@ -573,7 +580,7 @@
       (g.trails || []).includes(t.id)
     );
 
-    const specEntries = Object.entries(g.specs || {});
+    const specEntries = Object.entries(g.specs || {}).filter(([k]) => k !== "waterproofMinimum");
     const specsHTML = specEntries.length
       ? `
         <div class="detail-specs-grid">
@@ -582,7 +589,8 @@
               ([k, val]) => `
             <div class="detail-spec-item">
               <span>${escapeHTML(SPEC_LABELS[k] || k)}</span>
-              <strong>${escapeHTML(formatSpecValue(val))}</strong>
+              <strong>${k === "waterproofMm" && g.specs.waterproofMinimum ? "≥ " : ""}${escapeHTML(formatSpecValue(val))}</strong>
+              <small class="field-origin">${trust.fields.includes(k) ? "型号资料" : "待核实"}</small>
             </div>`
             )
             .join("")}
@@ -593,17 +601,23 @@
       ? `<ul class="source-list">
           ${g.sources
             .map((src) => {
-              const typeLabel = V.SOURCE_TYPE_LABELS[src.type] || src.type;
-              const linkHtml = src.url
-                ? `<a href="${escapeHTML(src.url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(src.name)}</a>`
-                : `<strong>${escapeHTML(src.name)}</strong>`;
-              const datePart = src.checkedAt ? ` · 核验于 ${escapeHTML(src.checkedAt)}` : " · 未完成核验";
-              const notePart = src.note ? `（${escapeHTML(src.note)}）` : "";
-              return `<li>[${escapeHTML(typeLabel)}] ${linkHtml}${datePart}${notePart}</li>`;
+              const direct = V.isModelSource(src);
+              const editorial = src.type === "editorial";
+              const related = src.scope === "related";
+              const label = direct ? "同款资料" : related ? "同系列 · 非同款凭据" :
+                editorial ? "编辑意见" : src.type === "official" ? "品牌入口 · 待核实" : "待核实";
+              const name = src.type === "official" && !direct && !related ? g.brand + " 官网" : src.name;
+              const link = src.url ? `<a href="${escapeHTML(src.url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(name)} ↗</a>` : escapeHTML(name);
+              const labels = { weight: "重量", evaluation: "编辑评价", referencePrice: "参考价", ...SPEC_LABELS };
+              const fields = src.fields.map(field => labels[field] || field).join("、");
+              const date = src.checkedAt ? (direct || related ? "查阅 " : "登记 ") + src.checkedAt : "日期未记录";
+              return `<li><strong>${label}</strong> · ${link}
+                <div>${escapeHTML(date)} · ${direct ? "引用" : editorial ? "整理" : "待核对"}：${escapeHTML(fields || "未注明字段")}</div>
+                ${src.note ? `<div>${escapeHTML(src.note)}</div>` : ""}</li>`;
             })
             .join("")}
         </ul>`
-      : `<p style="margin:0;color:var(--ink-muted);">暂无已登记的参数来源，请以品牌官网实测为准。</p>`;
+      : `<p style="margin:0;color:var(--ink-muted);">暂无可核对的型号资料。</p>`;
 
     const body = document.getElementById("detailModalBody");
     body.innerHTML = `
@@ -620,7 +634,7 @@
             ${ownedN > 0 ? `<span class="tag-owned">我已拥有 ×${ownedN}</span>` : ""}
           </div>
           <h2 id="detailTitle">${escapeHTML(g.name)}</h2>
-          <p class="gear-summary">${escapeHTML(g.evaluation?.summary || g.summary)}</p>
+          <p class="gear-summary">编辑意见 · ${escapeHTML(g.evaluation?.summary || g.summary)}</p>
         </div>
       </div>
 
@@ -634,8 +648,8 @@
           <strong class="num" style="font-size:13.5px;">${escapeHTML(weightDetail)}</strong>
         </div>
         <div class="kpi-box">
-          <span>产品年份 / 核验日期</span>
-          <strong class="num" style="font-size:13.5px;">${g.modelYear || "未注明"} / ${g.verifiedAt || "待核实"}</strong>
+          <span>资料年份 / 型号核对</span>
+          <strong class="num" style="font-size:13.5px;">${g.modelYear || "未注明"} / ${trust.level === "official" ? g.verifiedAt : "待核实"}</strong>
         </div>
         <div class="kpi-box">
           <span>默认携带属性</span>
@@ -643,6 +657,14 @@
         </div>
       </div>
 
+      <section class="detail-sources-box" id="gearEvidence">
+        <div class="detail-sources-head">
+          <strong>参数来源与适用范围</strong>
+          <span class="trust-badge ${trust.badgeClass}">${escapeHTML(trust.label)}</span>
+        </div>
+        ${sourcesHTML}
+        <small>仅列出的同款引用字段有官方依据。编辑意见、参考价和个人记录不参与规格核验。</small>
+      </section>
       ${specsHTML}
 
       ${(() => {
@@ -660,21 +682,14 @@
             <div class="detail-sources-head">
               <strong>✦ 场景评分依据（当前：${escapeHTML(scLabel)}）</strong>
               <span class="trust-badge ${ev.disqualifiedReason ? "trust-unverified" : "trust-official"}">
-                ${ev.disqualifiedReason ? "未通过安全门槛" : ev.score !== null ? `匹配 ${ev.score} 分 · 数据完整度 ${ev.completenessPct}%` : "数据不足"}
+                ${ev.disqualifiedReason ? "未通过安全门槛" : ev.score !== null ? `匹配 ${ev.score} 分 · 评分维度覆盖 ${ev.completenessPct}%` : "数据不足"}
               </span>
             </div>
+            <small>评分使用库内参考值与编辑评价，维度覆盖率不代表参数已核实。</small>
             ${ev.disqualifiedReason ? `<div class="compare-warning">⚠ ${escapeHTML(ev.disqualifiedReason)}</div>` : ""}
             <div class="detail-specs-grid" style="margin:6px 0 0;">${dimRows}</div>
           </div>`;
       })()}
-
-      <div class="detail-sources-box">
-        <div class="detail-sources-head">
-          <strong>数据来源与可信度说明 (FR-02)</strong>
-          <span class="trust-badge ${trust.badgeClass}">${escapeHTML(trust.label)}</span>
-        </div>
-        ${sourcesHTML}
-      </div>
 
       ${(() => {
         if (!LC) return "";
@@ -712,9 +727,9 @@
 
           <div class="detail-sources-box">
             <div class="detail-sources-head">
-              <strong>真实上山实测与个人评分 (v0.6)</strong>
+              <strong>我的实测与个人评分</strong>
               <span class="num" style="font-size:12px;color:var(--ok);font-weight:600;">
-                ${testSum.count ? `已录入 ${testSum.count} 条 · 实测均分 ★ ${testSum.avgRating}` : "暂无个人实测（不虚构演示实测）"}
+                ${testSum.count ? `已录入 ${testSum.count} 条 · 实测均分 ★ ${testSum.avgRating}` : "暂无个人记录"}
               </span>
             </div>
             ${userLogs
@@ -722,7 +737,7 @@
                 (lg) => `
               <div class="test-log-item">
                 <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:4px;">
-                  <strong>${escapeHTML(lg.trail)} · ${escapeHTML(lg.weather)}</strong>
+                  <strong>${escapeHTML(lg.trail)} · ${escapeHTML(lg.weather)} · ${escapeHTML(lg.duration || "时长未记录")}</strong>
                   <span class="num" style="color:var(--primary);font-weight:600;">★ ${lg.rating} · ${escapeHTML(lg.date)}</span>
                 </div>
                 <div>${escapeHTML(lg.experience)}</div>
@@ -731,11 +746,13 @@
               )
               .join("")}
             <form id="addTestLogForm" class="inline-mini-form">
+              <input type="date" name="date" aria-label="体验日期" value="${new Date().toISOString().slice(0,10)}" required />
+              <input type="text" name="duration" placeholder="使用时长（选填）" />
               <input type="text" name="trail" placeholder="线路（如 武功山）" required />
               <input type="text" name="weather" placeholder="天气（如 中雨大风）" required />
               <input type="number" name="rating" min="1" max="5" step="0.1" value="4.8" required />
               <input type="text" name="experience" placeholder="真实上山体感（必填）" required style="grid-column:1/-1;" />
-              <button type="submit" class="btn btn-primary btn-xs">+ 录入真实实测</button>
+              <button type="submit" class="btn btn-primary btn-xs">+ 保存个人记录</button>
             </form>
           </div>
         `;
@@ -835,8 +852,9 @@
         showToast(`⚠ ${res.error}`);
         return;
       }
-      state.priceHistory[g.id] = [...(state.priceHistory[g.id] || []), res.record];
-      saveState();
+      const priceHistory = { ...state.priceHistory, [g.id]: [...(state.priceHistory[g.id] || []), res.record] };
+      if (!saveState({ ...state, priceHistory })) return;
+      state.priceHistory = priceHistory;
       showToast(`已记录历史价格 ¥${res.record.price}`);
       openDetailModal(g.id);
     });
@@ -846,6 +864,8 @@
       if (!LC) return;
       const fd = new FormData(ev.target);
       const res = LC.createFieldTestLog({
+        date: fd.get("date"),
+        duration: fd.get("duration") || "未记录",
         trail: fd.get("trail"),
         weather: fd.get("weather"),
         rating: fd.get("rating"),
@@ -855,13 +875,15 @@
         showToast(`⚠ ${res.error}`);
         return;
       }
-      state.testLogs[g.id] = [res.log, ...(state.testLogs[g.id] || [])];
-      saveState();
-      showToast("已保存真实上山实测记录，可信度已同步升级");
+      const testLogs = { ...state.testLogs, [g.id]: [res.log, ...(state.testLogs[g.id] || [])] };
+      if (!saveState({ ...state, testLogs })) return;
+      state.testLogs = testLogs;
+      showToast("已保存个人记录，公共规格核验状态不变");
       openDetailModal(g.id);
     });
 
     openModal("detailModal");
+    document.querySelector("#detailModal .modal-card").scrollTop = 0;
 
     if (membrane3dViewer) {
       membrane3dViewer.dispose();
@@ -1377,25 +1399,8 @@
   function scoreShellForFinder(g, prefs) {
     let score = (g.rating || 4.5) * 10;
     const reasons = [];
-    const p = g.referencePrice || 0;
+    const p = DEC.priceOf(g);
     const w = g.weight?.value || 999;
-
-    if (prefs.budget === "under1000") {
-      if (p <= 1000) { score += 35; reasons.push("预算高度契合（千元内）"); }
-      else if (p <= 1500) { score += 10; reasons.push("略超千元但耐用度跨级"); }
-      else score -= 35;
-    } else if (prefs.budget === "1000-2000") {
-      if (p >= 1000 && p <= 2000) { score += 32; reasons.push("稳稳落在 1k–2k 黄金预算带"); }
-      else if (p < 1000) { score += 16; reasons.push("低于预算，省钱入门"); }
-      else if (p <= 2700) score += 5;
-      else score -= 22;
-    } else if (prefs.budget === "2000-3500") {
-      if (p >= 1800 && p <= 3500) { score += 30; reasons.push("中高端性能与价格平衡"); }
-      else if (p < 1800) score += 14;
-      else score -= 10;
-    } else if (p >= 2500) {
-      score += 20; reasons.push("预算充足可一步到位");
-    }
 
     const trailIds = g.trails || [];
     const scenarioText = (g.scenarios || []).join(" ");
@@ -1417,9 +1422,9 @@
       if (/极高|动态透气|空气可穿透/.test(g.breathability || "")) { score += 30; reasons.push("爬升主动透气体感突出"); }
       else if (/腋下拉链/.test(g.breathability || "")) { score += 14; reasons.push("带腋下拉链方便散热"); }
     } else if (prefs.priority === "durable") {
-      if (/75D|50D|40D/.test(g.membrane || "") || /耐磨|重装/.test(scenarioText)) { score += 28; reasons.push("高旦数 3L 面料耐磨扛造"); }
+      if (/75D|50D|40D/.test(g.membrane || "") || /耐磨|重装/.test(scenarioText)) { score += 28; reasons.push("偏重耐磨防护"); }
     } else if (prefs.priority === "value") {
-      if (p <= 1850 && g.rating >= 4.5) { score += 26; reasons.push("同价位配置与口碑性价比拉满"); }
+      if (p <= 1850 && g.rating >= 4.5) { score += 26; reasons.push("价格与评分均有优势"); }
       if (/通勤|性价比/.test(scenarioText)) score += 12;
     }
 
@@ -1435,8 +1440,9 @@
       });
     });
 
-    const shells = catalogGears.filter((g) => g.category === "shell");
-    const ranked = shells
+    const cap = { under1000: 1000, "1000-2000": 2000, "2000-3500": 3500 }[state.finder.budget] ?? null;
+    const { eligible, over, unknown } = DEC.shellCandidates(catalogGears, state.finder.scene, cap);
+    const ranked = eligible
       .map((g) => scoreShellForFinder(g, state.finder))
       .sort((a, b) => b.score - a.score)
       .slice(0, 3);
@@ -1444,9 +1450,10 @@
     const wrap = document.getElementById("shellFinderResults");
     wrap.innerHTML = `
       <div class="finder-results-head">
-        <h4>为你匹配的最优 Top 3</h4>
-        <button type="button" class="btn btn-outline btn-xs" id="compareFinderTop3Btn">一键把这 3 款加入横向对比</button>
+        <h4>符合条件的推荐 · ${ranked.length} 款</h4>
+        <button type="button" class="btn btn-outline btn-xs" id="compareFinderTop3Btn" ${ranked.length < 2 ? "disabled" : ""}>${ranked.length < 2 ? `仅 ${ranked.length} 款，无法对比` : `对比这 ${ranked.length} 款`}</button>
       </div>
+      ${ranked.length ? "" : "<p>当前场景与预算下没有符合条件且价格已知的冲锋衣。可调整预算或场景。</p>"}
       <div class="finder-cards">
         ${ranked
           .map((item, idx) => {
@@ -1457,13 +1464,13 @@
               <div class="finder-card ${idx === 0 ? "finder-card-top" : ""}">
                 <div class="finder-card-head">
                   <span class="finder-rank">${rankLabels[idx]}</span>
-                  <span class="num finder-meta">${formatPrice(g.referencePrice)} · ${formatWeight(g.weight?.value)}</span>
+                  <span class="num finder-meta">${formatPrice(DEC.priceOf(g))} · ${formatWeight(g.weight?.value)}</span>
                 </div>
                 <div class="finder-media-row">
                   ${gearPhotoHTML(g, "finder")}
                   <div class="finder-media-text">
                     <h5 class="finder-brand-title">${brandLogo(g.brand, "xs")}<span>${escapeHTML(g.brand)} · ${escapeHTML(g.name)}</span></h5>
-                    <p class="finder-summary">${escapeHTML(g.summary)}</p>
+                    ${evidenceBadge(g)}<p class="finder-summary">编辑意见 · ${escapeHTML(g.summary)}</p>
                   </div>
                 </div>
                 <ul class="finder-reasons">
@@ -1480,6 +1487,11 @@
           })
           .join("")}
       </div>
+      ${over.length ? `<details class="finder-more"><summary>放宽预算 · ${over.length} 款</summary>
+        ${over.map(({gear,extra}) => `<button class="btn btn-ghost btn-sm" data-action="detail" data-id="${gear.id}">
+          ${escapeHTML(gear.name)} · ${formatPrice(DEC.priceOf(gear))} · 多花 ${formatPrice(extra)}
+        </button>`).join("")}</details>` : ""}
+      ${unknown.length ? `<p>价格未知，未参与推荐：${unknown.map(g=>escapeHTML(g.name)).join("、")}</p>` : ""}
     `;
 
     document.getElementById("compareFinderTop3Btn").addEventListener("click", () => {
@@ -1515,7 +1527,7 @@
     if (slider) slider.value = String(Math.round((progress ?? idx / Math.max(1, wps.length - 1)) * 100));
 
     const label = document.getElementById("terrainProgressLabel");
-    if (label) label.textContent = `${wp.name} · 海拔 ${wp.altM}m`;
+    if (label) label.textContent = `${wp.name} · ${GPX.altitudeLabel(trail, wp)}`;
 
     const wpPills = document.getElementById("terrainWaypointPills");
     if (wpPills) {
@@ -1535,13 +1547,13 @@
       card.innerHTML = `
         <div class="hud-wp-head">
           <div>
-            <span class="hud-badge-alt">海拔 ${wp.altM}m</span>
+            <span class="hud-badge-alt">${GPX.altitudeLabel(trail, wp)}</span>
             <h4>${escapeHTML(wp.name)}</h4>
           </div>
         </div>
         <div class="hud-env-row">
-          <span class="hud-env-chip">🌡 ${escapeHTML(wp.temp)}</span>
-          <span class="hud-env-chip">💨 ${escapeHTML(wp.wind)}</span>
+          <span class="hud-env-chip">🌡 示例温度 ${escapeHTML(wp.temp)}</span>
+          <span class="hud-env-chip">💨 示例风力 ${escapeHTML(wp.wind)}</span>
         </div>
         <div class="hud-action-box">
           <strong>此处穿脱 / 装备要点：</strong>
@@ -1584,18 +1596,17 @@
       allTrails.find((t) => t.id === state.activeTerrainTrailId) ||
       allTrails[0];
     const canvas = document.getElementById("trailTerrainCanvas");
-    if (!canvas) return;
-
     if (!isWebGLAvailable() || !window.TrailGear3D) {
-      const wrap = canvas.parentElement;
+      const wrap = document.getElementById("terrainFallback") || canvas?.parentElement;
       if (wrap && trail) {
+        wrap.id = "terrainFallback";
         const wps = trail.topo?.waypoints || [];
         wrap.innerHTML = `
           <div class="webgl-fallback-card">
             <h4>⛰ 文字降级视图 · ${escapeHTML(trail.title)}</h4>
             <p>当前浏览器未启用 WebGL，已自动降级为线路海拔节点概览（不影响右侧交互与清单导入）：</p>
             <ul style="margin:0;padding-left:18px;font-size:13px;color:#dce8e1;">
-              ${wps.map((wp) => `<li><strong>${escapeHTML(wp.name)}</strong>（海拔 ${wp.altM}m · ${escapeHTML(wp.temp)}）— ${escapeHTML(wp.gearAction)}</li>`).join("")}
+              ${wps.map((wp) => `<li><strong>${escapeHTML(wp.name)}</strong>（${GPX.altitudeLabel(trail, wp)} · 示例温度 ${escapeHTML(wp.temp)}）— ${escapeHTML(wp.gearAction)}</li>`).join("")}
             </ul>
           </div>`;
         renderTerrainHud(0, 0);
@@ -1603,6 +1614,7 @@
       return;
     }
 
+    if (!canvas) return;
     if (!terrainViewer) {
       terrainViewer = window.TrailGear3D.createTrailTerrainViewer(canvas, {
         onWaypointChange: (wpIdx, progress) => renderTerrainHud(wpIdx, progress)
@@ -1616,7 +1628,8 @@
     if (!hud || !window.TrailGear3D) return;
     const metaMap = window.TrailGear3D.ZONE_META;
     const statusMap = {
-      ideal: { cls: "hud-status-ok", title: "✓ 重心分布理想" },
+      incomplete: { cls: "hud-status-warn", title: "重量待确认" },
+      ideal: { cls: "hud-status-ok", title: "模拟重心居中" },
       warn: { cls: "hud-status-warn", title: "⚠ 重心建议微调" },
       empty: { cls: "hud-status-empty", title: "等待装填装备" }
     };
@@ -1650,7 +1663,7 @@
         : `<div class="hud-rule-tip"><strong>打包法则：</strong>点击下方任意仓位可在 3D 背包中单独高亮该层装备，也可切换「爆炸拆解」查看内部排布。</div>`;
 
     const wornSummary = analysis.wornList.length
-      ? `<div class="hud-worn-note">穿戴在身（不入包）：${analysis.wornList.map((r) => `${escapeHTML(r.gear.name)} (${formatWeight((r.gear.weightG || 0) * r.qty)})`).join("、")}</div>`
+      ? `<div class="hud-worn-note">穿戴在身（不入包）：${analysis.wornList.map((r) => `${escapeHTML(r.gear.name)} (${formatWeight(r.subtotalWeightG)})`).join("、")}</div>`
       : "";
 
     hud.innerHTML = `
@@ -1672,16 +1685,17 @@
   }
 
   function ensurePack3DViewer() {
+    if (compactPack.matches && !document.getElementById("packModel").classList.contains("expanded")) return;
     const canvas = document.getElementById("pack3dCanvas");
-    if (!canvas) return;
     const m = computeActivePackMetrics();
     if (!isWebGLAvailable() || !window.TrailGear3D) {
-      const wrap = canvas.parentElement;
+      const wrap = document.getElementById("packFallback") || canvas?.parentElement;
       if (wrap) {
+        wrap.id = "packFallback";
         wrap.innerHTML = `
           <div class="webgl-fallback-card">
             <h4>🎒 背包打包降级视图</h4>
-            <p>当前环境不支持 WebGL 3D 渲染，已自动切换为文字重量概览：基础重量 ${W.formatKg(m.baseWeightG)} · 出发负重 ${W.formatKg(m.packWeightG)}。</p>
+            <p>当前环境不支持 WebGL 3D 渲染，已自动切换为文字重量概览：基础重量 ${W.formatKg(m.baseWeightG)} · 本人出发负重 ${W.formatKg(m.packWeightG)}。${m.unknownWeightCount || m.unallocatedG ? "重量或分摊待确认。" : ""}</p>
           </div>`;
       }
       return;
@@ -1696,7 +1710,7 @@
     }
     pack3dViewer.setViewMode(state.pack3dMode);
     pack3dViewer.setActiveZone(state.pack3dZone);
-    pack3dViewer.setPackRows(m.activeRows);
+    pack3dViewer.setPackRows(m.packingRows, m.unallocatedG);
   }
 
   // ---------- Trail Guides Rendering ----------
@@ -1761,7 +1775,8 @@
                   <button class="btn btn-outline btn-sm" data-import-trail="${trail.id}" data-import-mode="merge">
                     合并到当前行程
                   </button>
-                  <button class="btn btn-ghost btn-sm" data-export-gpx="${trail.id}">导出 GPX</button>
+                  <button class="btn btn-ghost btn-sm" data-export-gpx="${trail.id}" ${GPX.exportTrailToGPX(trail) ? "" : "disabled"}>导出 GPX</button>
+                  ${GPX.exportTrailToGPX(trail) ? "" : '<small>仅有示意点，请导入原始轨迹</small>'}
                   ${trail.isCustomTrail ? `<button class="btn btn-ghost btn-sm danger-text" data-delete-trail="${trail.id}">删除线路</button>` : ""}
                 </div>
                 <span style="font-size:12px; color:var(--ink-muted);" class="num">
@@ -1785,7 +1800,7 @@
                       <div class="brand-inline-cell">
                         ${gearPhotoHTML(g, "mini")}
                         <div class="trail-gear-meta">
-                          <strong>${escapeHTML(g.name)} ${isOwned ? `<span class="tag-owned">已有</span>` : ""}</strong>
+                          <strong>${escapeHTML(g.name)} ${evidenceBadge(g)} ${isOwned ? `<span class="tag-owned">已有</span>` : ""}</strong>
                           <small class="inline-brand-meta">${brandLogo(g.brand, "xs")}<span>${escapeHTML(g.brand)} · ${escapeHTML(getCategoryLabel(g.category))}</span></small>
                         </div>
                       </div>
@@ -2194,6 +2209,10 @@
 
     const c = pack.consumables || { waterMl: 0, foodG: 0, fuelG: 0, otherG: 0 };
     document.getElementById("consWaterMl").value = c.waterMl || 0;
+    document.getElementById("waterPlan").value = pack.waterPlan || "";
+    const confirmed = document.getElementById("waterConfirmed");
+    confirmed.disabled = !(c.waterMl > 0);
+    confirmed.checked = !confirmed.disabled && pack.waterConfirmedMl === c.waterMl;
     document.getElementById("consFoodG").value = c.foodG || 0;
     document.getElementById("consFuelG").value = c.fuelG || 0;
     document.getElementById("consOtherG").value = c.otherG || 0;
@@ -2205,6 +2224,18 @@
     if (!card || !REQ) return;
 
     const report = REQ.evaluateTripRequirements(pack, m, state.personalGear, getCatalogMap());
+    const { packed, total } = PL.packingProgress(pack.items);
+    const target = m.targetWeightG ? " / " + m.targetWeightG / 1000 + " kg" : "";
+    const pending = report.requiredTotal - report.requiredSatisfied;
+    document.getElementById("quickName").textContent = pack.name;
+    document.getElementById("mobilePackSummary").innerHTML = `
+      <div class="quick-metrics">
+        <span>出发负重<strong class="${m.isOverTarget ? "danger-text" : ""}">${W.formatKg(m.packWeightG)}${target}</strong></span>
+        <span>已装包<strong>${packed} / ${total} 件</strong></span>
+      </div>
+      <progress value="${packed}" max="${total || 1}" aria-label="装包进度"></progress>
+      ${!m.isWeightComplete || m.unallocatedG ? "<small>重量或分摊待确认</small>" : ""}
+      <button data-show-checks>${pending ? pending + " 项必需项待处理" : "必需项已确认"} · 查看检查 ›</button>`;
     const visibleItems = report.results.filter((r) => r.applicable);
 
     card.innerHTML = `
@@ -2264,7 +2295,7 @@
         <div>
           <strong>多人装备分摊（FR-10）</strong>
           <span style="font-size:12px;color:var(--ink-muted);margin-left:8px;">
-            当前队伍 ${team.length} 人 · 共享装备总重 ${formatWeight(calc.totalSharedG)}${calc.totalUnallocatedG > 0 ? ` · <span style="color:var(--warn);font-weight:600;">⚠ 未分配 ${formatWeight(calc.totalUnallocatedG)}</span>` : ""}
+            当前队伍 ${team.length} 人 · 摘要与模拟按本人分摊后计算 · 共享装备总重 ${formatWeight(calc.totalSharedG)}${calc.totalUnallocatedG > 0 ? ` · <span style="color:var(--warn);font-weight:600;">⚠ 未分配 ${formatWeight(calc.totalUnallocatedG)}</span>` : ""}
           </span>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -2327,7 +2358,8 @@
     const item = pack.items.find((i) => i.id === itemId);
     if (!row || !item) return;
 
-    const totalW = row.subtotalWeightG || 0;
+    if (row.subtotalWeightG === null) return showToast("请先补充重量，再进行分摊");
+    const totalW = row.subtotalWeightG;
     const curSplit = item.sharedSplit || { enabled: true, mode: "equal", allocations: {}, assignedTo: team[0].id };
     const resolved = SH.buildSplitAllocations(curSplit, team, totalW);
 
@@ -2439,13 +2471,20 @@
     renderPackTabs();
     const pack = getActivePack();
     const m = computeActivePackMetrics(pack);
+    if (quickPackId !== pack.id) {
+      quickPackId = pack.id;
+      editingRow = null;
+      document.getElementById("unfinishedOnly").setAttribute("aria-pressed", "false");
+      document.getElementById("packMoreBtn").setAttribute("aria-expanded", "false");
+      document.getElementById("packTools").classList.remove("expanded");
+    }
     syncTripMetaAndConsumablesUI(pack, m);
     renderTripRequirementsCard(pack, m);
     renderTeamSplitCard(pack, m);
 
     if (pack3dViewer) {
-      pack3dViewer.setPackRows(m.activeRows);
-    }
+      pack3dViewer.setPackRows(m.packingRows, m.unallocatedG);
+    } else if (document.getElementById("packFallback")) ensurePack3DViewer();
 
     // 4 KPI Cards (FR-05)
     document.getElementById("packBaseWeight").textContent = W.formatKg(m.baseWeightG);
@@ -2482,10 +2521,12 @@
 
     // Completeness badge (FR-05 6.35)
     const compBadge = document.getElementById("weightCompletenessBadge");
-    compBadge.classList.toggle("incomplete", !m.isWeightComplete);
+    compBadge.classList.toggle("incomplete", !m.isWeightComplete || m.unallocatedG > 0);
     compBadge.textContent = m.isWeightComplete
       ? `重量完整度 ${m.weightCompletenessPct}%`
       : `⚠ 重量统计不完整（${m.unknownWeightCount} 项未知 · ${m.weightCompletenessPct}%）`;
+
+    if (m.unallocatedG) compBadge.textContent += ` · 尚有 ${formatWeight(m.unallocatedG)} 未分配`;
 
     // Category Weight Breakdown Bar
     const barEl = document.getElementById("weightBar");
@@ -2514,13 +2555,14 @@
     }
 
     const tableWrap = document.getElementById("packTableWrap");
+    const onlyPending = document.getElementById("unfinishedOnly").getAttribute("aria-pressed") === "true";
     if (!m.rows.length) {
       tableWrap.innerHTML = `
         <div class="empty-state">
           <h3>「${escapeHTML(pack.name)}」还没有装备</h3>
           <p>可以从「线路清单」一键导入整套方案，从你的个人装备库直接勾选，或点下方按钮快速添加。</p>
           <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
-            <button class="btn btn-primary btn-sm" id="emptyGoTrails">去线路清单一键导入</button>
+            <button class="btn btn-primary btn-sm" id="emptyGoTrails">从线路生成</button>
             <button class="btn btn-outline btn-sm" id="emptyPickGear">+ 从个人库/装备库添加</button>
           </div>
         </div>
@@ -2555,8 +2597,17 @@
                   `<option value="${st}" ${r.status === st ? "selected" : ""}>${escapeHTML(V.PACK_ITEM_STATUS_LABELS[st])}</option>`
               ).join("");
               return `
-                <tr class="${r.isExcluded ? "row-excluded" : ""}">
+                <tr class="${r.isExcluded ? "row-excluded" : ""} ${editingRow === r.id ? "editing" : ""} ${onlyPending && (r.isExcluded || r.status === "packed") ? "quick-filtered" : ""}">
                   <td>
+                    <div class="pack-mobile compact-row">
+                      <button data-pack-edit="${escapeHTML(r.id)}" aria-expanded="${editingRow === r.id}">
+                        <strong>${escapeHTML(r.gear.name)}</strong>
+                        <small>× ${r.qty} · ${r.isExcluded ? "不计重" : r.subtotalWeightG === null ? "重量未知" : r.subtotalWeightG + " g"}${r.carriedG !== r.subtotalWeightG ? " · 本人 " + r.carriedG + " g" : ""} · ${escapeHTML(V.PACK_ITEM_STATUS_LABELS[r.status] || "待确认")} ${editingRow === r.id ? "▴" : "▾"}</small>
+                      </button>
+                      <button data-pack-toggle="${escapeHTML(r.id)}" aria-label="装包：${escapeHTML(r.gear.name)}" aria-pressed="${r.status === "packed"}" ${r.isExcluded ? "disabled" : ""}>
+                        ${r.isExcluded ? "不带" : r.status === "packed" ? "✓ 已装" : "装包"}
+                      </button>
+                    </div>
                     <div class="brand-inline-cell">
                       ${gearPhotoHTML(r.gear, "mini")}
                       <div>
@@ -2593,10 +2644,12 @@
                       <span class="weight-src-tag ${srcMeta.cls}">${srcMeta.text}</span>
                     </button>
                   </td>
-                  <td class="num">${r.isExcluded ? "不计入" : formatWeight(r.subtotalWeightG)}</td>
+                  <td class="num">${r.isExcluded ? "不计入" : formatWeight(r.subtotalWeightG)}
+                    ${!r.isExcluded && r.carriedG !== r.subtotalWeightG ? `<small>本人 ${formatWeight(r.carriedG)}</small>` : ""}
+                  </td>
                   <td>
                     <div class="table-row-actions">
-                      <button class="btn btn-ghost btn-xs" data-pack-split="${r.id}">${r.sharedSplit?.enabled ? "已分摊" : "分摊"}</button>
+                      <button class="btn btn-ghost btn-xs" data-pack-split="${r.id}" ${r.carryType === "worn" ? "disabled" : ""}>${r.carryType === "worn" ? "不分摊" : r.sharedSplit?.enabled ? "已分摊" : "分摊"}</button>
                       <button class="btn btn-ghost btn-xs" data-pack-replace="${r.id}">替换</button>
                       <button class="btn btn-ghost btn-xs danger-text" data-pack-remove="${r.id}">移除</button>
                     </div>
@@ -2606,6 +2659,7 @@
             .join("")}
         </tbody>
       </table>
+      ${onlyPending && !m.activeRows.some(row => row.status !== "packed") ? '<p class="pack-mobile quick-empty">没有未完成的装备，取消筛选可查看全部。</p>' : ""}
     `;
   }
 
@@ -2652,22 +2706,18 @@
   function exportBackupJSON() {
     const payload = {
       app: "TrailGear",
-      schemaVersion: S.SCHEMA_VERSION,
+      schemaVersion: S.BACKUP_VERSION,
       exportedAt: new Date().toISOString(),
-      activePackId: state.activePackId,
-      personalGear: state.personalGear,
-      packingLists: state.packs,
-      customGear: state.personalGear.filter((g) => g.gearId === null),
-      settings: state.settings
+      ...S.snapshot(state)
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `trailgear-v03-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `trailgear-v061-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast("已下载 v0.3 完整 JSON 备份");
+    showToast(`已下载备份（格式 v${S.BACKUP_VERSION}，含已保存的 GPX 原文）`);
   }
 
   function handleImportBackupJSON(e) {
@@ -2685,14 +2735,11 @@
           return;
         }
 
-        // Convert v0.2 backup into v0.3 structure in memory first
-        let incomingV03;
-        if (check.version === "0.3") {
-          incomingV03 = {
-            personalGear: Array.isArray(parsed.personalGear) ? parsed.personalGear : [],
-            packingLists: (parsed.packingLists || []).map((p) => PL.createTripPack(p)),
-            activePackId: parsed.activePackId || null,
-            settings: parsed.settings || {}
+        let incoming;
+        if (check.version !== "0.2") {
+          incoming = {
+            ...parsed,
+            packingLists: parsed.packingLists.map(p => ({ ...PL.createTripPack(p), ...p }))
           };
         } else {
           const tmpStore = new Map();
@@ -2709,21 +2756,29 @@
             showToast(`⚠ 旧版备份迁移失败：${res.error}`);
             return;
           }
-          incomingV03 = tmpAdapter.loadAllV03();
+          const migrated = tmpAdapter.loadAllV03();
+          incoming = { personalGear: migrated.personalGear, packingLists: migrated.packingLists, activePackId: migrated.activePackId };
         }
 
         // Open Backup Import Mode & Conflict Strategy Modal (FR-11 6.72 - 6.73)
+        const count = field => {
+          const value = incoming[field];
+          if (value === undefined) return "该版本未包含";
+          return Array.isArray(value) ? value.length : Object.values(value).reduce((n, rows) => n + rows.length, 0);
+        };
         const body = document.getElementById("backupImportBody");
         body.innerHTML = `
           <p style="margin:0 0 12px;font-size:13.5px;color:var(--ink-secondary);">
-            已通过校验（v${escapeHTML(check.version)} 备份）：包含 <strong>${incomingV03.personalGear.length}</strong> 件个人装备与 <strong>${incomingV03.packingLists.length}</strong> 个行程清单。请选择恢复方式：
+            已通过校验（v${escapeHTML(check.version)} 备份）：包含 <strong>${count("personalGear")}</strong> 件个人装备与 <strong>${incoming.packingLists.length}</strong> 个行程清单。<br>
+            自定义线路：${count("customTrails")} · 历史价格：${count("priceHistory")} · 实测记录：${count("testLogs")}。<br>
+            GPX 原文：${incoming.customTrails?.filter(t => t.originalGpx).length ?? "该版本未包含"}。旧版未包含的类别保留本地数据。
           </p>
           <div class="custom-form">
             <label>
               导入模式
               <select id="backupImportMode">
                 <option value="merge" selected>合并导入（保留当前数据并并入备份）</option>
-                <option value="overwrite">覆盖恢复（清空当前数据并完全恢复备份）</option>
+                <option value="overwrite">覆盖恢复（仅替换备份包含的类别）</option>
               </select>
             </label>
             <label id="backupConflictWrap">
@@ -2749,30 +2804,20 @@
 
         document.getElementById("confirmBackupImportBtn").addEventListener("click", () => {
           const mode = modeSel.value;
-          if (mode === "overwrite") {
-            if (!confirm("二次确认：覆盖恢复将替换当前的全部个人装备与行程清单，确定继续吗？")) {
-              return;
-            }
-            state.personalGear = incomingV03.personalGear;
-            state.packs = incomingV03.packingLists.length
-              ? incomingV03.packingLists
-              : [PL.createTripPack({ name: "默认徒步行程" })];
-            state.activePackId = state.packs.some((p) => p.id === incomingV03.activePackId)
-              ? incomingV03.activePackId
-              : state.packs[0].id;
-            state.settings = incomingV03.settings || {};
-          } else {
-            const strategy = document.getElementById("backupConflictStrategy").value;
-            const merged = EXP.mergeBackupIntoState(
-              { personalGear: state.personalGear, packingLists: state.packs },
-              incomingV03,
-              strategy
-            );
-            state.personalGear = merged.personalGear;
-            state.packs = merged.packingLists.length ? merged.packingLists : state.packs;
+          const next = { ...state };
+          if (mode === "overwrite" && !confirm("将替换备份包含的本地记录，确定继续吗？")) return;
+          const restored = mode === "overwrite" ? incoming : EXP.mergeBackupIntoState(
+            S.snapshot(state), incoming, document.getElementById("backupConflictStrategy").value
+          );
+          for (const field of Object.keys(S.FIELDS)) {
+            if (field === "customGear" || restored[field] === undefined) continue;
+            next[field === "packingLists" ? "packs" : field] = restored[field];
           }
-
-          saveState();
+          if (!next.packs.length) next.packs = [PL.createTripPack({ name: "默认徒步行程" })];
+          if (!next.packs.some(p => p.id === next.activePackId)) next.activePackId = next.packs[0].id;
+          if (!saveState(next)) return;
+          Object.assign(state, next);
+          if (!getAllTrails().some(t => t.id === state.activeTerrainTrailId)) state.activeTerrainTrailId = "wugongshan";
           updateStaticCountsAndBadges();
           renderCompareTray();
           renderCatalog();
@@ -2818,7 +2863,7 @@
   function renderShareCardCanvas() {
     const pack = getActivePack();
     const m = computeActivePackMetrics(pack);
-    const rows = m.activeRows;
+    const rows = m.packingRows;
     const canvas = document.getElementById("shareCardCanvas");
     const ctx = canvas.getContext("2d");
 
@@ -2865,7 +2910,7 @@
     ctx.fill();
     ctx.fillStyle = palette.accent;
     ctx.font = '600 14px -apple-system, "PingFang SC", sans-serif';
-    ctx.fillText("▲ 山径装备志 · v0.3 行程配装", P + 16, 61);
+    ctx.fillText("▲ 山径装备志 · 行程配装", P + 16, 61);
 
     const dateLabel = `生成于 ${new Date().toLocaleDateString("zh-CN")}`;
     ctx.fillStyle = palette.inkMuted;
@@ -2879,7 +2924,7 @@
     ctx.fillStyle = palette.inkSub;
     ctx.font = '500 17px -apple-system, "PingFang SC", sans-serif';
     ctx.fillText(
-      `${pack.days || 2} 天 · ${LODGING_LABELS[pack.lodging] || "露营"} · 携带 ${rows.length} 项 · ${W.getWeightTierText(m.baseWeightG, m.totalCarryWeightG)}`,
+      `${pack.days || 2} 天 · ${LODGING_LABELS[pack.lodging] || "露营"} · 携带 ${rows.length} 项 · ${m.unallocatedG ? "未分配 " + formatWeight(m.unallocatedG) : W.getWeightTierText(m.baseWeightG, m.totalCarryWeightG)}`,
       P,
       162
     );
@@ -2977,7 +3022,7 @@
     ctx.font = '600 13px -apple-system, "PingFang SC", sans-serif';
     ctx.fillText("装备 / 品牌", P + 20, tableY + 29);
     ctx.fillText("分类与属性", P + 460, tableY + 29);
-    ctx.fillText("重量", P + 660, tableY + 29);
+    ctx.fillText("本人携带", P + 660, tableY + 29);
     ctx.fillText("状态", P + 742, tableY + 29);
 
     ctx.strokeStyle = palette.divider;
@@ -3018,7 +3063,7 @@
 
       ctx.fillStyle = palette.inkSub;
       ctx.font = '500 13px -apple-system, "PingFang SC", sans-serif';
-      ctx.fillText(V.PACK_ITEM_STATUS_LABELS[r.status] || r.status, P + 742, y + 33);
+      ctx.fillText(V.PACK_ITEM_STATUS_LABELS[r.status] || r.status || "快速计重", P + 742, y + 33);
     });
 
     const footY = H - 30;
@@ -3054,56 +3099,85 @@
     if (!wrap || !DEC) return;
     const lodging = document.getElementById("decLodgingSel")?.value || "camp";
     const capRaw = document.getElementById("decBudgetCapInput")?.value;
-    const budgetCap = capRaw === "" || capRaw === undefined ? null : Number(capRaw);
+    const budgetCap = capRaw === "" || capRaw === undefined ? null : Math.max(0, Number(capRaw));
 
+    const objective = document.getElementById("decObjective").value;
     const plans = DEC.generateMultiPlanComparison({
+      objective,
       lodging,
       budgetCap,
       personalGears: state.personalGear,
       catalogGears
     });
-    state.lastDecisionPlans = plans;
+    const [budget, selected] = plans;
+    const summary = document.getElementById("decSummary");
+    summary.innerHTML = `
+      ${budget.shortfall ? `<div class="budget-gap">
+        <strong>按当前库补齐至少 ${formatPrice(budget.newSpendCny)}，还差 ${formatPrice(budget.shortfall)}</strong>
+        <div>
+          <button class="btn btn-outline btn-xs" data-jump="mygear">录入已有装备</button>
+          <button class="btn btn-outline btn-xs" id="adjustBudget">调整预算</button>
+        </div>
+        <details><summary>试算免费借用后的支出</summary>
+          <p>勾选可借到的装备，仅用于试算，不改变行程状态。</p>
+          ${budget.items.filter(i => !i.isReusedOwned).map(i => `
+            <label><input type="checkbox" value="${i.price}"> ${escapeHTML(i.slotLabel)} · ${formatPrice(i.price)}</label>
+          `).join("")}
+          <output id="borrowResult">预计新增支出 ${formatPrice(budget.newSpendCny)}</output>
+        </details>
+      </div>` : ""}
+      ${budget.warnings.map(w => `<p class="card-score-warn">${escapeHTML(w)}</p>`).join("")}
+      <p>重量包含装备和穿戴，不含行程中另加的水、食物及燃料。相同组合仅显示一次。</p>
+    `;
+    summary.querySelector("[data-jump]")?.addEventListener("click", () => switchView("mygear"));
+    summary.querySelector("#adjustBudget")?.addEventListener("click", () => document.getElementById("decBudgetCapInput").focus());
+    summary.onchange = () => {
+      const saved = [...summary.querySelectorAll("input:checked")].reduce((sum, box) => sum + Number(box.value), 0);
+      const spend = budget.newSpendCny - saved;
+      document.getElementById("borrowResult").textContent = `预计新增支出 ${formatPrice(spend)} · ${spend > budgetCap ? "还差 " + formatPrice(spend - budgetCap) : "预算内"}`;
+    };
 
-    wrap.innerHTML = plans
+    const unique = new Map();
+    for (const plan of plans) {
+      const key = JSON.stringify(plan.items.map(i => [i.slotId, i.personalGearId, i.gearId]));
+      if (!unique.has(key) || (plan === selected && plan.withinBudget && plan.totalWeightG !== null)) {
+        if (unique.has(key)) plan.label = "省钱复用 · " + plan.label;
+        unique.set(key, plan);
+      }
+    }
+    state.lastDecisionPlans = [...unique.values()];
+    wrap.innerHTML = state.lastDecisionPlans
       .map((pl) => {
         const isFeatured = pl.id === "balanced";
-        const deltaNote =
-          pl.savedVsBudgetG > 0
-            ? `<div style="font-size:12px;color:var(--primary);font-weight:600;">较省钱方案减重 ${pl.savedVsBudgetG}g · 均摊 ¥${pl.costPer100gVsBudget}/100g</div>`
-            : pl.id === "budget"
-            ? `<div style="font-size:12px;color:var(--ok);font-weight:600;">已复用个人装备 ${pl.reusedOwnedCount} 件（省去重复购置）</div>`
-            : `<div style="font-size:12px;color:var(--ink-muted);">全库最轻参考上限</div>`;
-        const budgetBadge =
-          pl.id === "balanced" && !pl.withinBudget
-            ? `<span class="card-score-warn">当前预算低于最低补齐成本</span>`
-            : pl.withinBudget
-            ? `<span class="tag-owned">预算内</span>`
-            : `<span class="tag-cat">超预算参考</span>`;
+        const deltaNote = pl.savedVsBudgetG > 0
+          ? `较省钱方案减重 ${pl.savedVsBudgetG} g · 均摊 ¥${pl.costPer100gVsBudget}/100 g`
+          : `复用 ${pl.reusedOwnedCount} 件已有装备`;
+        const budgetBadge = !pl.complete ? "候选不足" : !pl.withinBudget ? "超预算参考" : budgetCap === null ? "不限预算" : "预算内";
 
         return `
           <div class="plan-card ${isFeatured ? "plan-featured" : ""}">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
               <strong style="font-size:17px;">${escapeHTML(pl.label)}</strong>
-              ${budgetBadge}
+              <span class="${pl.withinBudget ? "tag-owned" : "card-score-warn"}">${budgetBadge}</span>
             </div>
             <p style="margin:0;font-size:12.5px;color:var(--ink-muted);">${escapeHTML(pl.desc)}</p>
             <div class="plan-kpis">
               <div><span class="spec-label">基础背负</span><strong class="num" style="display:block;font-size:18px;">${W.formatKg(pl.baseWeightG)}</strong></div>
               <div><span class="spec-label">预计新增支出</span><strong class="num" style="display:block;font-size:18px;color:var(--primary);">${formatPrice(pl.newSpendCny)}</strong></div>
             </div>
-            ${deltaNote}
+            <small>总携行：${pl.totalWeightG === null ? "待确认" : W.formatKg(pl.totalWeightG)} · ${deltaNote}</small>
             <ul class="plan-item-list">
               ${pl.items
                 .map(
                   (it) => `
                 <li>
-                  <span>${escapeHTML(it.slotLabel)}：<strong>${escapeHTML(it.name)}</strong>${it.isReusedOwned ? ` <span class="tag-owned">复用</span>` : ""}</span>
+                  <span>${escapeHTML(it.slotLabel)}：${it.gearId ? `<button type="button" class="plan-source" data-action="detail" data-id="${escapeHTML(it.gearId)}">${escapeHTML(it.name)} ${evidenceBadge(findCatalogGearById(it.gearId))}</button>` : `<strong>${escapeHTML(it.name)}</strong> ${evidenceBadge(null)}`}${it.isReusedOwned ? ` <span class="tag-owned">复用</span>` : ""}</span>
                   <span class="num" style="white-space:nowrap;color:var(--ink-muted);">${formatWeight(it.weightG)} · ${it.isReusedOwned ? "¥0" : formatPrice(it.price)}</span>
                 </li>`
                 )
                 .join("")}
             </ul>
-            <button type="button" class="btn ${isFeatured ? "btn-primary" : "btn-outline"} btn-sm" data-apply-plan="${pl.id}">
+            <button type="button" class="btn ${isFeatured ? "btn-primary" : "btn-outline"} btn-sm" data-apply-plan="${pl.id}" ${!pl.complete ? "disabled" : ""}>
               一键创建为我的行程
             </button>
           </div>
@@ -3224,7 +3298,7 @@
           <div class="brand-inline-cell">
             ${gearPhotoHTML(r.gear, "mini")}
             <div>
-              <strong style="font-size:13.5px;">${escapeHTML(r.gear.name)}</strong>
+              <strong style="font-size:13.5px;">${escapeHTML(r.gear.name)}</strong> ${evidenceBadge(r.gear)}
               <div style="font-size:11.5px;color:var(--ink-muted);">${escapeHTML(r.gear.brand)}</div>
             </div>
           </div>
@@ -3276,7 +3350,12 @@
       btn.addEventListener("click", () => {
         const target = btn.dataset.jump;
         if (target === "catalog") {
-          state.category = "shell";
+          state.category = "all";
+          for (const key of ["brandFilter", "ownedFilter", "priceFilter"]) {
+            document.getElementById(key).value = "all";
+          }
+          state.brandFilter = state.ownedFilter = state.priceRange = "all";
+          document.getElementById("searchInput").value = state.search = "";
           switchView("catalog");
           document.getElementById("view-catalog").scrollIntoView({ behavior: "smooth" });
         } else {
@@ -3330,9 +3409,7 @@
           showToast(`⚠ ${res.error}`);
           return;
         }
-        state.customTrails.unshift(res.trail);
-        state.activeTerrainTrailId = res.trail.id;
-        saveState();
+        if (!saveTrail(res.trail)) return;
         updateStaticCountsAndBadges();
         renderTrails();
         ensureTerrainViewer();
@@ -3363,9 +3440,7 @@
         showToast(`⚠ ${res.error}`);
         return;
       }
-      state.customTrails.unshift(res.trail);
-      state.activeTerrainTrailId = res.trail.id;
-      saveState();
+      if (!saveTrail(res.trail)) return;
       updateStaticCountsAndBadges();
       closeModal("customTrailModal");
       renderTrails();
@@ -3518,6 +3593,7 @@
         const trail = getAllTrails().find((t) => t.id === expGpxBtn.dataset.exportGpx);
         if (trail) {
           const xml = GPX.exportTrailToGPX(trail);
+          if (!xml) return;
           const blob = new Blob([xml], { type: "application/gpx+xml" });
           const url = URL.createObjectURL(blob);
           const a = document.createElement("a");
@@ -3534,11 +3610,12 @@
       if (delTrailBtn) {
         const tid = delTrailBtn.dataset.deleteTrail;
         if (!confirm("确定删除这条自定义线路吗？（已基于它创建的行程清单不会被删除）")) return;
-        state.customTrails = state.customTrails.filter((t) => t.id !== tid);
+        const customTrails = state.customTrails.filter(t => t.id !== tid);
+        if (!saveState({ ...state, customTrails })) return;
+        state.customTrails = customTrails;
         if (state.activeTerrainTrailId === tid) {
           state.activeTerrainTrailId = window.OUTDOOR_DATA.trails[0].id;
         }
-        saveState();
         updateStaticCountsAndBadges();
         renderTrails();
         ensureTerrainViewer();
@@ -3581,6 +3658,42 @@
       if (editId) deletePersonalGearById(editId);
     });
 
+    document.getElementById("resumePack").onclick = () => {
+      const pack = PL.unfinishedPack(state.packs, state.activePackId);
+      if (!pack) return;
+      state.activePackId = pack.id;
+      saveState();
+      updateStaticCountsAndBadges();
+      switchView("mypack");
+    };
+    document.getElementById("packMoreBtn").onclick = e => {
+      const open = document.getElementById("packTools").classList.toggle("expanded");
+      e.currentTarget.setAttribute("aria-expanded", open);
+    };
+    document.getElementById("togglePackModel").onclick = e => {
+      const open = document.getElementById("packModel").classList.toggle("expanded");
+      e.currentTarget.setAttribute("aria-expanded", open);
+      e.currentTarget.textContent = (open ? "收起" : "展开") + " 3D 背包模拟";
+      if (open) requestAnimationFrame(ensurePack3DViewer);
+    };
+    document.getElementById("quickAdd").onclick = () => openTripPickerModal({mode:"add"});
+    document.getElementById("unfinishedOnly").onclick = e => {
+      const btn = e.currentTarget;
+      btn.setAttribute("aria-pressed", btn.getAttribute("aria-pressed") !== "true");
+      renderPack();
+    };
+    document.getElementById("adjustTrip").onclick = () => {
+      const meta = document.getElementById("tripMetaCard");
+      meta.open = true;
+      meta.scrollIntoView({block:"start"});
+    };
+    document.getElementById("mobilePackSummary").onclick = e => {
+      if (e.target.closest("[data-show-checks]")) document.getElementById("tripRequirementsCard").scrollIntoView();
+    };
+    compactPack.addEventListener("change", () => {
+      if (state.activeView === "mypack") requestAnimationFrame(ensurePack3DViewer);
+    });
+
     // Multi-pack tabs & controls
     document.getElementById("packTabs").addEventListener("click", (e) => {
       const tab = e.target.closest("[data-switch-pack]");
@@ -3621,15 +3734,31 @@
     const updateConsumables = () => {
       const pack = getActivePack();
       if (!pack) return;
+      const previousWater = pack.consumables?.waterMl;
       pack.consumables = {
         waterMl: Math.max(0, Math.round(Number(document.getElementById("consWaterMl").value) || 0)),
         foodG: Math.max(0, Math.round(Number(document.getElementById("consFoodG").value) || 0)),
         fuelG: Math.max(0, Math.round(Number(document.getElementById("consFuelG").value) || 0)),
         otherG: Math.max(0, Math.round(Number(document.getElementById("consOtherG").value) || 0))
       };
+      if (previousWater !== pack.consumables.waterMl) pack.waterConfirmedMl = null;
       saveState();
       renderPack();
     };
+    document.getElementById("waterPlan").addEventListener("input", (e) => {
+      const pack = getActivePack();
+      pack.waterPlan = e.target.value;
+      pack.waterConfirmedMl = null;
+      document.getElementById("waterConfirmed").checked = false;
+      saveState();
+      renderTripRequirementsCard(pack, computeActivePackMetrics());
+    });
+    document.getElementById("waterConfirmed").addEventListener("change", (e) => {
+      const pack = getActivePack();
+      pack.waterConfirmedMl = e.target.checked ? pack.consumables.waterMl : null;
+      saveState();
+      renderPack();
+    });
     ["consWaterMl", "consFoodG", "consFuelG", "consOtherG"].forEach((id) => {
       document.getElementById(id).addEventListener("input", updateConsumables);
     });
@@ -3648,6 +3777,7 @@
       if (statusSel) {
         const item = pack.items.find((i) => i.id === statusSel.dataset.packStatus);
         if (item) {
+          delete item.beforePacked;
           item.status = statusSel.value;
           saveState();
           updateStaticCountsAndBadges();
@@ -3670,6 +3800,23 @@
       const pack = getActivePack();
       if (!pack) return;
 
+      const edit = e.target.closest("[data-pack-edit]");
+      if (edit) {
+        editingRow = editingRow === edit.dataset.packEdit ? null : edit.dataset.packEdit;
+        renderPack();
+        return;
+      }
+      const toggle = e.target.closest("[data-pack-toggle]");
+      if (toggle) {
+        const item = pack.items.find(i => i.id === toggle.dataset.packToggle);
+        if (!item) return;
+        const previous = { ...item };
+        PL.togglePacked(item);
+        if (!saveState()) pack.items[pack.items.indexOf(item)] = previous;
+        renderPack();
+        return;
+      }
+
       const qtyBtn = e.target.closest("[data-qty-delta]");
       if (qtyBtn) {
         const delta = Number(qtyBtn.dataset.qtyDelta);
@@ -3688,7 +3835,7 @@
         const item = pack.items.find((i) => i.id === ovBtn.dataset.overrideWeight);
         if (!item) return;
         const raw = prompt(
-          `手动覆盖「${item.nameSnapshot}」在本行程中的单件重量（克 g）。\n留空并确定则恢复自动优先级（个人实称 > 官方参考）：`,
+          `手动覆盖「${item.nameSnapshot}」在本行程中的单件重量（克 g）。\n留空并确定则恢复自动优先级（个人实称 > 公共参考）：`,
           item.overrideWeightG ?? ""
         );
         if (raw === null) return;
@@ -3786,11 +3933,19 @@
       ensureTerrainViewer();
     });
     document.getElementById("terrainProgressSlider")?.addEventListener("input", (e) => {
-      terrainViewer?.setProgress(Number(e.target.value) / 100);
+      const progress = Number(e.target.value) / 100;
+      if (terrainViewer) terrainViewer.setProgress(progress);
+      else {
+        const count = document.querySelectorAll("[data-terrain-wp]").length;
+        renderTerrainHud(Math.round(progress * (count - 1)), progress);
+      }
     });
     document.getElementById("terrainWaypointPills")?.addEventListener("click", (e) => {
       const btn = e.target.closest("[data-terrain-wp]");
-      if (btn) terrainViewer?.selectWaypoint(Number(btn.dataset.terrainWp));
+      if (!btn) return;
+      const index = Number(btn.dataset.terrainWp);
+      if (terrainViewer) terrainViewer.selectWaypoint(index);
+      else renderTerrainHud(index);
     });
     document.querySelectorAll("[data-terrain-cam]").forEach((btn) => {
       btn.addEventListener("click", () => terrainViewer?.setCameraPreset(btn.dataset.terrainCam));
@@ -3842,6 +3997,7 @@
     });
 
     // v0.5 Purchase Decision controls
+    document.getElementById("decObjective").addEventListener("change", renderMultiPlans);
     document.getElementById("decLodgingSel")?.addEventListener("change", renderMultiPlans);
     document.getElementById("decBudgetCapInput")?.addEventListener("input", renderMultiPlans);
     document.getElementById("decUpgradeBudgetInput")?.addEventListener("input", renderTripUpgradeRoadmap);
@@ -3857,7 +4013,7 @@
       const newTrip = PL.createTripPack({
         name: `${plan.label} (${LODGING_LABELS[lodging] || "露营"})`,
         lodging,
-        targetWeightG: Math.max(4000, Math.round(plan.baseWeightG + 2000)),
+        targetWeightG: plan.baseWeightG === null ? 8000 : Math.max(4000, Math.round(plan.baseWeightG + 2000)),
         consumables: { waterMl: 1500, foodG: 1000, fuelG: lodging === "camp" ? 230 : 0, otherG: 0 },
         items: plan.items.map((it) =>
           PL.makePackItemFromGear({
@@ -3948,10 +4104,65 @@
       showToast(`⚠ 旧版数据迁移失败：${migrationResult.error}（已保留原始旧数据）`);
     }
 
-    // Register PWA Service Worker for offline mountain usage
-    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "127.0.0.1" || location.hostname === "localhost")) {
-      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    let resume = false;
+    try { resume = sessionStorage.getItem(viewKey) === "1"; } catch { /* 使用默认首页 */ }
+    if (resume) switchView("mypack");
+    setupOfflineStatus();
+  }
+
+  function setupOfflineStatus() {
+    const pageVersion = new URL(document.currentScript.src).searchParams.get("v");
+    const label = document.getElementById("offlineStatus");
+    const retry = document.getElementById("offlineRetry");
+    const sw = navigator.serviceWorker;
+    let generation = 0;
+    function display(text) {
+      label.textContent = text;
+      retry.classList.toggle("hidden", text !== "尚未就绪" || !sw);
     }
+    if (!sw) return display("尚未就绪");
+
+    function check(repair = false) {
+      const worker = sw.controller;
+      if (!worker) return display("尚未就绪");
+      const id = ++generation;
+      const channel = new MessageChannel();
+      const timer = setTimeout(() => {
+        if (id === generation) display("尚未就绪");
+        channel.port1.close();
+      }, 8000);
+      channel.port1.onmessage = ({ data }) => {
+        clearTimeout(timer);
+        channel.port1.close();
+        if (id !== generation) return;
+        display(data.ready && data.version === pageVersion ? "清单已可离线" : "尚未就绪");
+      };
+      worker.postMessage({ type: "check-shell", retry: repair }, [channel.port2]);
+    }
+    function watch(worker) {
+      ++generation;
+      display("正在准备");
+      worker.addEventListener("statechange", () => {
+        if (worker.state === "redundant") display("尚未就绪");
+        if (worker.state === "activated") check();
+      });
+    }
+    sw.addEventListener("controllerchange", () => check());
+    async function register(repair = false) {
+      display("正在准备");
+      try {
+        const reg = await sw.register("./sw.js");
+        reg.onupdatefound = () => watch(reg.installing);
+        if (repair && !reg.installing) await reg.update();
+        const pending = reg.installing || reg.waiting;
+        if (pending) watch(pending);
+        else check(repair);
+      } catch {
+        display("尚未就绪");
+      }
+    }
+    retry.addEventListener("click", () => register(true));
+    register();
   }
 
   init();

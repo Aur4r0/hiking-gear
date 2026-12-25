@@ -205,7 +205,38 @@
     };
   }
 
+  function packingProgress(items = []) {
+    let packed = 0, total = 0;
+    for (const item of items) {
+      if (item.status === "excluded") continue;
+      const qty = Math.max(1, Math.floor(Number(item.qty) || 1));
+      total += qty;
+      if (item.status === "packed") packed += qty;
+    }
+    return { packed, total };
+  }
+
+  function unfinishedPack(packs, activeId) {
+    const pending = packs.filter(pack => {
+      const { packed, total } = packingProgress(pack.items);
+      return packed < total;
+    });
+    return pending.find(pack => pack.id === activeId) || pending.at(-1) || null;
+  }
+
+  function togglePacked(item) {
+    if (item.status === "excluded") return;
+    if (item.status === "packed") {
+      item.status = item.beforePacked === "wishlist" ? "wishlist" : "ready";
+      delete item.beforePacked;
+    } else {
+      item.beforePacked = item.status;
+      item.status = "packed";
+    }
+  }
+
   return {
+    packingProgress, unfinishedPack, togglePacked,
     createTripPack,
     makePackItemFromGear,
     buildTrailPackItems,

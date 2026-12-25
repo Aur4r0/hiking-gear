@@ -2052,6 +2052,7 @@ textarea:focus-visible {
 
 /* Toast */
 .toast {
+  pointer-events: none;
   position: fixed;
   top: 60px;
   right: 24px;
@@ -2363,4 +2364,118 @@ textarea:focus-visible {
   .gear-photo-detail { width: 100%; height: 210px; }
   .filter-controls select { width: 100%; }
   .scenario-desc { margin-left: 0; }
+}
+
+#offlineStatus { font-size: 17px; font-weight: 600; }
+.water-plan { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin-top: 16px; font-size: 14px; }
+.water-plan .cons-field { flex: 1 1 280px; min-width: 0; }
+.water-plan input[type="checkbox"] { width: 18px; height: 18px; vertical-align: middle; }
+[data-export-gpx]:disabled { opacity: .55; cursor: not-allowed; }
+
+.finder-more, #decSummary { font-size: 14px; color: var(--ink-secondary); }
+.finder-more { margin-top: 16px; }
+.finder-more summary, .budget-gap summary { cursor: pointer; font-weight: 600; }
+.finder-more button { display: block; white-space: normal; text-align: left; margin-top: 6px; }
+.finder-cards, .plan-cards-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); }
+.finder-card, .plan-card { min-width: 0; overflow-wrap: anywhere; }
+.finder-card-actions, .plan-item-list li { flex-wrap: wrap; }
+#compareFinderTop3Btn:disabled { cursor: not-allowed; opacity: .6; }
+.budget-gap { display: grid; gap: 12px; padding: 16px; background: var(--surface-parchment); border-radius: var(--radius-md); }
+.budget-gap strong { color: var(--ink); font-size: 16px; }
+.budget-gap label { display: inline-flex; gap: 4px; margin: 0 12px 8px 0; }
+.budget-gap output { display: block; font-weight: 600; }
+
+/* v0.7：同一行程、同一份表格，窄屏优先显示逐件装包操作。 */
+.pack-mobile { display: none; }
+.nav-tab, .brand-text { white-space: nowrap; }
+@media screen and (max-width: 1080px) {
+  .brand-text small { display: none; }
+  .topbar-inner { flex-wrap: wrap; padding: 8px 12px; gap: 6px; }
+  .nav-tabs { order: 3; width: 100%; justify-content: space-between; }
+  .nav-tab { flex: 1; justify-content: center; gap: 4px; padding: 6px 2px; min-height: 44px; }
+  .toast { top: auto; bottom: 16px; left: 16px; right: 16px; text-align: center; }
+}
+@media screen and (max-width: 560px) {
+  .nav-tab { flex-direction: column; gap: 2px; border-radius: 12px; }
+  .nav-tabs { gap: 2px; }
+  .topbar-actions .btn-outline { font-size: 12px; padding: 6px 10px; }
+}
+@media screen and (max-width: 834px) {
+  .main-content { padding: 14px 12px 80px; }
+  #view-mypack.active { display: flex; flex-direction: column; gap: 12px; }
+  #view-mypack > * { min-width: 0; margin-bottom: 0; scroll-margin-top: 120px; }
+  #packQuick { order: -4; }
+  #packTools { order: -3; }
+  #packTools:not(.expanded), #packModel:not(.expanded), #packTools .pack-header > div:first-child { display: none; }
+  #packTableWrap { order: -2; }
+  #tripRequirementsCard { order: -1; }
+  #packTools button, #packTableWrap .btn, #packTableWrap select { min-height: 44px; }
+  #packTools .pack-tab { white-space: normal; overflow-wrap: anywhere; }
+  #packTools .pack-tabs { min-width: 0; }
+  .pack-mobile { display: block; }
+  #packQuick { padding: 14px 16px 10px; background: #113f35; color: white; border-radius: 20px; }
+  #packQuick button, #togglePackModel, .compact-row button {
+    min-height: 44px; font: inherit; font-size: 13px; cursor: pointer; border: 0; border-radius: 12px;
+  }
+  #packQuick button { color: inherit; background: #ffffff16; padding: 0 10px; }
+  .quick-title, .quick-metrics, .quick-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .quick-title h2 { color: white; font-size: 18px; margin: 0; overflow-wrap: anywhere; line-height: 1.35; }
+  .quick-title button { flex-shrink: 0; }
+  .quick-metrics { margin-top: 12px; color: #c7e6de; font-size: 12px; }
+  .quick-metrics strong { display: block; font-size: clamp(15px,4.3vw,21px); margin-top: 3px; color: white; }
+  .quick-metrics .danger-text { color: #ffc1a5 !important; }
+  #mobilePackSummary progress { display: block; width: 100%; height: 7px; margin: 12px 0 0; accent-color: #8df2c0; }
+  #packQuick [data-show-checks] { background: none; padding: 0; color: #ffdda5; }
+  #packQuick small { display: block; color: #ffdda5; margin-top: 6px; }
+  .quick-actions { gap: 5px; }
+  #packQuick .quick-actions button { flex: 1 0 auto; font-size: 12px; padding: 0 5px; }
+  #packQuick button[aria-pressed=true], #packQuick button[aria-expanded=true] { color: #113f35; background: #b7f5d2; }
+  #togglePackModel { background: var(--canvas); color: var(--primary); }
+  #packTableWrap table, #packTableWrap tbody { display: block; width: 100%; }
+  #packTableWrap thead, #packTableWrap tr.quick-filtered, #packTableWrap tr:not(.editing) td:not(:first-child),
+  #packTableWrap tr:not(.editing) .brand-inline-cell { display: none; }
+  #packTableWrap tr { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); padding: 6px 12px; border-bottom: 1px solid var(--divider-soft); }
+  #packTableWrap td { padding: 3px 0; min-width: 0; border: 0; display: block; }
+  #packTableWrap td:first-child, #packTableWrap td:nth-child(n+6) { grid-column: 1 / -1; }
+  #packTableWrap tr.editing { background: #f3f8f6; }
+  #packTableWrap .brand-inline-cell { margin: 8px 0; overflow-wrap: anywhere; }
+  #packTableWrap .qty-btn { width: 44px; height: 44px; }
+  #packTableWrap .table-row-actions { flex-wrap: wrap; }
+  #packTableWrap .compact-row { display: flex; gap: 10px; align-items: center; }
+  #packTableWrap [data-pack-edit] { flex: 1; min-width: 0; background: transparent; padding: 4px 0; text-align: left; color: var(--ink); overflow-wrap: anywhere; }
+  [data-pack-edit] strong { font-size: 14px; line-height: 1.4; }
+  [data-pack-edit] small { display: block; color: #50605d; font-size: 12px; margin-top: 5px; }
+  #packTableWrap [data-pack-toggle] { width: 68px; flex-shrink: 0; background: #e2f3eb; color: #154f3f; font-weight: 600; }
+  #packTableWrap [data-pack-toggle][aria-pressed=true] { background: #17634f; color: white; }
+  .quick-empty { text-align: center; padding: 16px; }
+}
+
+#gearEvidence { overflow-wrap: anywhere; line-height: 1.6; }
+#gearEvidence li { margin: 0 0 10px; }
+#gearEvidence a, .plan-source { text-decoration: underline; text-underline-offset: 3px; }
+.plan-source { border: 0; padding: 3px 0; font: inherit; text-align: left; color: var(--ink); background: none; cursor: pointer; }
+.field-origin { display: block; color: var(--ink-muted); margin-top: 4px; }
+#detailModal { z-index: 65; }
+@media screen and (max-width: 640px) {
+  #detailModal { padding: 10px; }
+  #detailModal .modal-card { padding: 16px; overflow-wrap: anywhere; }
+  #detailModal .modal-close { width: 44px; height: 44px; top: 8px; right: 8px; }
+  .detail-hero { gap: 12px; }
+  .detail-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .inline-mini-form { grid-template-columns: minmax(0,1fr); }
+}
+
+/* 长型号不能撑宽决策页，否则从方案打开的详情会超出触屏范围。 */
+.decision-two-col > *, .haitao-form-grid > *, .decision-head > * { min-width: 0; }
+#haitaoPresetGear, .decision-controls select, .haitao-form-grid input { max-width: 100%; }
+.haitao-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#detailModal .modal-close { z-index: 2; }
+@media screen and (max-width: 640px) {
+  .decision-card { padding: 16px; }
+  .upgrade-row { flex-wrap: wrap; }
+  .detail-hero { grid-template-columns: minmax(0, 1fr); }
+  #detailModal .modal-close {
+    position: sticky; float: right; top: 0; margin: 0 0 -44px -44px;
+    background: var(--surface-parchment); box-shadow: 0 1px 6px #0002;
+  }
 }

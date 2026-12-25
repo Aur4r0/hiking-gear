@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#000000" />
   <title>山径装备志 · TrailGear — 智能户外装备管理与徒步配装决策</title>
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="stylesheet" href="styles.css?v=0.6.0" />
+  <link rel="stylesheet" href="styles.css?v=0.7.0" />
 </head>
 <body>
   <!-- Top Navigation -->
@@ -16,7 +16,7 @@
         <span class="brand-mark" aria-hidden="true">▲</span>
         <span class="brand-text">
           <strong>山径装备志</strong>
-          <small>TRAILGEAR · 实测装备与线路清单</small>
+          <small>TRAILGEAR · 装备资料与线路清单</small>
         </span>
       </a>
 
@@ -38,12 +38,13 @@
   <section class="hero" id="heroSection">
     <div class="container hero-inner">
       <div class="hero-copy">
-        <div class="eyebrow">山径装备志 · TrailGear v0.6</div>
+        <div class="eyebrow">山径装备志 · TrailGear v0.7.0</div>
         <h1>挑对一件装备，<br />少背两斤弯路。</h1>
         <p class="hero-desc">
-          面向徒步场景的智能装备管理与配装决策工具。标准化实测参数、个人装备资产库、3D 地形沙盘与动态负重引擎，离线可用。
+          面向徒步场景的智能装备管理与配装决策工具。装备参数与来源、个人装备资产库、3D 地形沙盘与动态负重引擎，离线可用。
         </p>
         <div class="hero-cta">
+          <button class="btn btn-primary btn-hero hidden" id="resumePack">继续上次打包</button>
           <button class="btn btn-primary btn-hero" id="openShellFinderBtn">30 秒帮我挑冲锋衣</button>
           <button class="btn btn-outline btn-hero" data-jump="trails">探索 3D 线路沙盘</button>
           <button class="btn-text-link" data-jump="catalog">浏览全部装备 ›</button>
@@ -60,8 +61,9 @@
           <span class="stat-label">3D 实景经典线路</span>
         </div>
         <div class="stat-card">
-          <span class="stat-num">100<small>%</small></span>
-          <span class="stat-label">PWA 离线 · 本地隐私</span>
+          <span id="offlineStatus" role="status">正在准备</span>
+          <span class="stat-label">图片按访问缓存</span>
+          <button type="button" id="offlineRetry" class="btn btn-ghost btn-xs hidden">重试离线缓存</button>
         </div>
       </div>
     </div>
@@ -72,8 +74,8 @@
         <article class="showcase-tile" data-action="detail" data-id="arc-beta-lt">
           <div class="showcase-copy">
             <span class="showcase-kicker">硬壳标杆</span>
-            <h3>Arc'teryx Beta LT</h3>
-            <p>395 g · GORE-TEX 3L · 高海拔全天候防护</p>
+            <h3>Arc'teryx Beta Lightweight Jacket</h3>
+            <p>340 g · GORE-TEX ePE · 男款单件</p>
             <span class="showcase-link">了解参数与来源 ›</span>
           </div>
           <div class="showcase-media">
@@ -84,7 +86,7 @@
         <article class="showcase-tile" data-action="detail" data-id="bigagnes-copper-spur-ul2">
           <div class="showcase-copy">
             <span class="showcase-kicker">超轻庇护</span>
-            <h3>Copper Spur UL2</h3>
+            <h3>Copper Spur HV UL2</h3>
             <p>1.42 kg · 双门全自立 · 轻量化露营首选</p>
             <span class="showcase-link">了解参数与来源 ›</span>
           </div>
@@ -96,12 +98,12 @@
         <article class="showcase-tile" data-action="detail" data-id="osprey-talon-33">
           <div class="showcase-copy">
             <span class="showcase-kicker">黄金背负</span>
-            <h3>Osprey Talon 33L</h3>
+            <h3>Osprey Talon 魔爪 33L</h3>
             <p>1.10 kg · AirScape 贴合背负 · 轻重装通吃</p>
             <span class="showcase-link">了解参数与来源 ›</span>
           </div>
           <div class="showcase-media">
-            <img src="assets/gears/osprey-talon-33.jpg" alt="Osprey Talon 33L" />
+            <img src="assets/gears/osprey-talon-33.jpg" alt="Osprey Talon 魔爪 33L" />
           </div>
         </article>
       </div>
@@ -139,10 +141,10 @@
 
           <select id="priceFilter" aria-label="价格区间">
             <option value="all">全部价格</option>
-            <option value="under1000">¥1,000 以下</option>
-            <option value="1000-2000">¥1,000 – ¥2,000</option>
-            <option value="2000-3500">¥2,000 – ¥3,500</option>
-            <option value="over3500">¥3,500 以上</option>
+            <option value="under1000">¥1,000 以内</option>
+            <option value="1000-2000">¥1,001 – ¥2,000</option>
+            <option value="2000-3500">¥2,001 – ¥3,500</option>
+            <option value="over3500">超过 ¥3,500</option>
           </select>
 
           <select id="sortSelect" aria-label="排序方式">
@@ -167,7 +169,7 @@
       <div class="section-head pack-header">
         <div>
           <h2>线路 + 装备实战清单</h2>
-          <p class="section-sub">先在 3D 地形沙盘里看海拔起伏与沿线天气，支持导入 GPX 轨迹或新建自定义线路，并一键生成专属行程。</p>
+          <p class="section-sub">先在 3D 地形沙盘里看示意地形与示例天气，支持导入 GPX 轨迹或新建自定义线路，并一键生成专属行程。</p>
         </div>
         <div class="pack-head-actions">
           <button type="button" class="btn btn-primary btn-sm" id="importGpxBtn">↑ 导入 GPX 轨迹</button>
@@ -270,6 +272,19 @@
 
     <!-- ==================== VIEW 4: MY TRIPS & PACKING (FR-04 / FR-05) ==================== -->
     <section class="view-section" id="view-mypack">
+      <section class="pack-mobile" id="packQuick" aria-label="快速打包">
+        <div class="quick-title">
+          <h2 id="quickName"></h2>
+          <button id="packMoreBtn" aria-expanded="false" aria-controls="packTools">更多</button>
+        </div>
+        <div id="mobilePackSummary" aria-live="polite"></div>
+        <div class="quick-actions">
+          <button id="unfinishedOnly" aria-pressed="false">只看未完成</button>
+          <button id="adjustTrip">调整行程</button>
+          <button id="quickAdd">＋ 装备</button>
+        </div>
+      </section>
+      <div id="packTools">
       <div class="section-head pack-header">
         <div>
           <h2>我的行程与配装</h2>
@@ -297,6 +312,8 @@
           <button class="btn btn-ghost btn-xs danger-text" id="deletePackBtn">删除行程</button>
           <button class="btn btn-ghost btn-xs danger-text" id="clearPackBtn">清空装备</button>
         </div>
+      </div>
+
       </div>
 
       <!-- Trip Metadata & Environment Settings (FR-04 6.22) -->
@@ -381,7 +398,7 @@
         <div class="consumables-grid">
           <div class="cons-field">
             <label for="consWaterMl">饮用水 (ml)</label>
-            <input type="number" id="consWaterMl" min="0" max="15000" step="100" value="0" />
+            <input type="number" id="consWaterMl" min="0" max="15000" step="1" value="0" />
             <div class="cons-quick-btns">
               <button type="button" class="btn btn-ghost btn-xs" data-water-set="1000">1L</button>
               <button type="button" class="btn btn-ghost btn-xs" data-water-set="1500">1.5L</button>
@@ -401,10 +418,17 @@
             <input type="number" id="consOtherG" min="0" max="10000" step="10" value="0" />
           </div>
         </div>
+        <div class="water-plan">
+          <label class="cons-field">下一处补水点与计划（选填）
+            <input id="waterPlan" maxlength="200" placeholder="例如：到山屋补水，若关闭则下撤" />
+          </label>
+          <label><input type="checkbox" id="waterConfirmed" /> 我已确认本行程的补给计划</label>
+        </div>
       </section>
 
       <!-- Concrete 3D Backpack Packing & Center-of-Gravity Simulator -->
-      <section class="studio-3d-card pack-3d-card" aria-label="3D 登山包立体打包与重心模拟">
+      <button class="pack-mobile" id="togglePackModel" aria-expanded="false" aria-controls="packModel">展开 3D 背包模拟</button>
+      <section id="packModel" class="studio-3d-card pack-3d-card" aria-label="3D 登山包立体打包与重心模拟">
         <div class="studio-3d-header">
           <div>
             <span class="studio-3d-kicker">3D 立体打包与重心模拟 · 实时联动当前清单</span>
@@ -454,19 +478,24 @@
         <div class="decision-head">
           <div>
             <span class="eyebrow" style="margin-bottom:4px;">BUDGET OPTIMIZER · 已有装备优先复用</span>
-            <h3>预算约束 · 三套配装方案横向对比</h3>
+            <h3>整套配装 · 比较支出与重量</h3>
           </div>
           <div class="decision-controls">
+            <select id="decObjective" aria-label="配装优化目标">
+              <option value="efficiency">优先减重性价比</option>
+              <option value="lightest">预算内最轻（含穿戴）</option>
+            </select>
             <select id="decLodgingSel" aria-label="出行住宿方式">
               <option value="camp" selected>自背露营（含帐篷/睡袋/防潮垫）</option>
               <option value="inn">轻装客栈 / 民宿</option>
             </select>
             <label class="dec-inline-input">
               <span>新增预算上限 (¥)</span>
-              <input type="number" id="decBudgetCapInput" min="0" max="50000" step="200" value="6000" />
+              <input type="number" id="decBudgetCapInput" min="0" max="50000" step="1" value="6000" />
             </label>
           </div>
         </div>
+        <div id="decSummary" aria-live="polite"></div>
         <div class="plan-cards-grid" id="decPlanCards"></div>
       </section>
 
@@ -572,7 +601,7 @@
   <div class="modal-backdrop hidden" id="compareModal" role="dialog" aria-modal="true" aria-labelledby="compareTitle">
     <div class="modal-card modal-xl">
       <div class="modal-header">
-        <h3 id="compareTitle">装备横向参数与实测对比</h3>
+        <h3 id="compareTitle">装备参数与来源对比</h3>
         <button class="modal-close" data-close="compareModal" aria-label="关闭">✕</button>
       </div>
       <div class="compare-table-wrap" id="compareModalBody"></div>
@@ -773,15 +802,15 @@
         <button class="modal-close" data-close="shellFinderModal" aria-label="关闭">✕</button>
       </div>
       <div class="finder-body">
-        <p class="finder-intro">按你的真实预算、主要线路和最在意的体感维度，从 10 款实测冲锋衣中筛出最匹配的 Top 3。</p>
+        <p class="finder-intro">按你的真实预算、主要线路和最在意的体感维度，先筛选符合预算和场景门槛的冲锋衣，再按偏好推荐最多 3 款。</p>
 
         <div class="finder-controls">
           <div class="finder-group">
             <span class="finder-label">1. 你的预算上限</span>
             <div class="finder-pills" data-finder-key="budget">
               <button type="button" class="pill" data-val="under1000">¥1,000 以内</button>
-              <button type="button" class="pill active" data-val="1000-2000">¥1,000 – ¥2,000</button>
-              <button type="button" class="pill" data-val="2000-3500">¥2,000 – ¥3,500</button>
+              <button type="button" class="pill active" data-val="1000-2000">¥2,000 以内</button>
+              <button type="button" class="pill" data-val="2000-3500">¥3,500 以内</button>
               <button type="button" class="pill" data-val="unlimited">预算不限 · 一步到位</button>
             </div>
           </div>
@@ -840,29 +869,29 @@
   <!-- Footer -->
   <footer class="footer">
     <div class="container footer-inner">
-      <p><strong>山径装备志 · v0.6</strong> — 零构建纯前端 PWA 离线应用，覆盖标准化装备库、个人资产与生命周期追踪、历史好价记录、真实上山实测、3D 实景沙盘与多目标购买决策。</p>
+      <p><strong>山径装备志 · v0.7.0</strong> — 零构建纯前端 PWA 离线应用，覆盖标准化装备库、个人资产与生命周期追踪、历史好价记录、真实上山实测、3D 实景沙盘与多目标购买决策。</p>
       <p class="footer-note">免责提示：装备参考参数与海淘汇率仅为决策参考，选购请以品牌官方最新参数为准；装备准备进度不代表户外安全保证，请结合实时天气与个人体能谨慎出行。</p>
     </div>
   </footer>
 
-  <script src="js/validation.js?v=0.6.0"></script>
-  <script src="js/weight.js?v=0.6.0"></script>
-  <script src="js/storage.js?v=0.6.0"></script>
-  <script src="js/migration.js?v=0.6.0"></script>
-  <script src="js/personal-gear.js?v=0.6.0"></script>
-  <script src="js/packing-list.js?v=0.6.0"></script>
-  <script src="js/requirements.js?v=0.6.0"></script>
-  <script src="js/compare.js?v=0.6.0"></script>
-  <script src="js/export.js?v=0.6.0"></script>
-  <script src="js/recommendation.js?v=0.6.0"></script>
-  <script src="js/shared-gear.js?v=0.6.0"></script>
-  <script src="js/gpx.js?v=0.6.0"></script>
-  <script src="js/decision.js?v=0.6.0"></script>
-  <script src="js/lifecycle.js?v=0.6.0"></script>
-  <script src="data.js?v=0.6.0"></script>
-  <script src="brand-logos.js?v=0.6.0"></script>
-  <script src="webgl-core.js?v=0.6.0"></script>
-  <script src="3d-scenes.js?v=0.6.0"></script>
-  <script src="app.js?v=0.6.0"></script>
+  <script src="js/validation.js?v=0.7.0"></script>
+  <script src="js/shared-gear.js?v=0.7.0"></script>
+  <script src="js/weight.js?v=0.7.0"></script>
+  <script src="js/storage.js?v=0.7.0"></script>
+  <script src="js/migration.js?v=0.7.0"></script>
+  <script src="js/personal-gear.js?v=0.7.0"></script>
+  <script src="js/packing-list.js?v=0.7.0"></script>
+  <script src="js/requirements.js?v=0.7.0"></script>
+  <script src="js/compare.js?v=0.7.0"></script>
+  <script src="js/export.js?v=0.7.0"></script>
+  <script src="js/recommendation.js?v=0.7.0"></script>
+  <script src="js/gpx.js?v=0.7.0"></script>
+  <script src="js/decision.js?v=0.7.0"></script>
+  <script src="js/lifecycle.js?v=0.7.0"></script>
+  <script src="data.js?v=0.7.0"></script>
+  <script src="brand-logos.js?v=0.7.0"></script>
+  <script src="webgl-core.js?v=0.7.0"></script>
+  <script src="3d-scenes.js?v=0.7.0"></script>
+  <script src="app.js?v=0.7.0"></script>
 </body>
 </html>

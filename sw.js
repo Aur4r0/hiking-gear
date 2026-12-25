@@ -1,9 +1,8 @@
-/**
- * TrailGear v0.4 — Offline PWA Service Worker
- * Network-first for code/HTML (so updates arrive immediately when online),
- * Cache-first for local gear photos and brand logos (instant offline rendering).
- */
-const CACHE_NAME = "trailgear-v06-cache-v1";
+// 版本与 index.html 中的静态资源保持一致。不同部署路径分别管理缓存。
+const VERSION = "0.7.0";
+const SCOPE = self.registration.scope;
+const PREFIX = "trailgear:" + SCOPE + ":shell:";
+const CACHE_NAME = PREFIX + VERSION;
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -28,57 +27,56 @@ const APP_SHELL = [
   "./js/gpx.js",
   "./js/decision.js",
   "./js/lifecycle.js"
-];
+].map(path => new URL(/\.(js|css)$/.test(path) ? path + "?v=" + VERSION : path, SCOPE).href);
 
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).catch(() => {})
-  );
-  self.skipWaiting();
+async function cacheShell() {
+  const cache = await caches.open(CACHE_NAME);
+  await cache.addAll(APP_SHELL.map(url => new Request(url, { cache: "reload" })));
+}
+
+self.addEventListener("install", event => {
+  event.waitUntil(cacheShell().then(() => self.skipWaiting()));
 });
 
-self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
-  );
-  self.clients.claim();
+self.addEventListener("activate", event => {
+  event.waitUntil((async () => {
+    for (const key of await caches.keys()) {
+      if (key === "trailgear-v06-cache-v1" || (key.startsWith(PREFIX) && key !== CACHE_NAME)) {
+        await caches.delete(key);
+      }
+    }
+    await self.clients.claim();
+  })());
 });
 
-self.addEventListener("fetch", (event) => {
+self.addEventListener("message", event => {
+  if (event.data?.type !== "check-shell") return;
+  event.waitUntil((async () => {
+    try {
+      const cache = await caches.open(CACHE_NAME);
+      const entries = new Set((await cache.keys()).map(req => req.url));
+      const complete = APP_SHELL.every(url => entries.has(url));
+      if (!complete && event.data.retry) await cacheShell();
+      event.ports[0].postMessage({ version: VERSION, ready: complete || event.data.retry });
+    } catch {
+      event.ports[0].postMessage({ ready: false });
+    }
+  })());
+});
+
+self.addEventListener("fetch", event => {
   const req = event.request;
-  if (req.method !== "GET") return;
-  const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
-
-  // Cache-first for static images/logos
-  if (url.pathname.includes("/assets/")) {
-    event.respondWith(
-      caches.match(req).then((cached) => {
-        if (cached) return cached;
-        return fetch(req).then((resp) => {
-          if (resp && resp.status === 200) {
-            const copy = resp.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(req, copy));
-          }
-          return resp;
-        });
-      })
-    );
-    return;
-  }
-
-  // Network-first with offline fallback for HTML/JS/CSS
-  event.respondWith(
-    fetch(req)
-      .then((resp) => {
-        if (resp && resp.status === 200) {
-          const copy = resp.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(req, copy));
-        }
-        return resp;
-      })
-      .catch(() => caches.match(req))
-  );
+  if (req.method !== "GET" || !req.url.startsWith(SCOPE)) return;
+  const image = req.url.startsWith(SCOPE + "assets/");
+  const key = req.mode === "navigate" ? req.url.split("?")[0] : req.url;
+  if (!image && !APP_SHELL.includes(key)) return;
+  // 不用网络上的单个新文件覆盖已安装版本，避免升级失败时混用两版脚本。
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const cached = await cache.match(key);
+    if (cached) return cached;
+    const response = await fetch(req);
+    if (image && response.ok) await cache.put(req, response.clone()).catch(() => {});
+    return response;
+  })());
 });
